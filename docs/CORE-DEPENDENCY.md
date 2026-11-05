@@ -1,9 +1,6 @@
 # Core dependency: after-rollback callbacks
 
-Collaboration's retained-upload and cleanup paths compensate external object storage only after a transaction's
-rollback is confirmed. They need two methods on `com.kingsrook.qqq.backend.core.actions.QBackendTransaction` that the
-released core `4.1.0-RC.21` does not declare. This module does not compile against RC.21 until a core release that has them
-is available. This branch now defaults to `4.1.0-SNAPSHOT`; the verified source is Core commit `551397c7c59b0f77833fc81e195f4c01cb1c282f`. Build/install that Core branch first for local development. No compatibility shim is provided (a shim could not confirm rollback and would weaken the guarantee).
+Collaboration's retained-upload and cleanup paths compensate external object storage only after a transaction's rollback is confirmed. They need two methods on `com.kingsrook.qqq.backend.core.actions.QBackendTransaction`. These are included in QQQ Core `4.1.0-RC.22`, which this module imports through the BOM; Core `4.1.0-RC.21` does not declare them.
 
 ## Required API (reviewed implementation: `b6fb2382`, `third-party-src/qqq-core`)
 
