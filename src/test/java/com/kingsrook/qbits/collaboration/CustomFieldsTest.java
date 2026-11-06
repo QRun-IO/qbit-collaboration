@@ -37,6 +37,7 @@ import com.kingsrook.qqq.backend.core.actions.tables.UpdateAction;
 import com.kingsrook.qqq.backend.core.actions.tables.DeleteAction;
 import com.kingsrook.qqq.backend.core.actions.tables.QueryAction;
 import com.kingsrook.qqq.backend.core.context.QContext;
+import com.kingsrook.qqq.backend.core.instances.QInstanceEnricher;
 import com.kingsrook.qqq.backend.core.model.actions.tables.insert.InsertInput;
 import com.kingsrook.qqq.backend.core.model.actions.tables.update.UpdateInput;
 import com.kingsrook.qqq.backend.core.model.actions.tables.delete.DeleteInput;
@@ -44,9 +45,12 @@ import com.kingsrook.qqq.backend.core.model.actions.tables.query.QueryInput;
 import com.kingsrook.qqq.backend.core.model.actions.tables.query.QQueryFilter;
 import com.kingsrook.qqq.backend.core.model.actions.tables.query.QCriteriaOperator;
 import com.kingsrook.qqq.backend.core.model.data.QRecord;
+import com.kingsrook.qqq.backend.core.model.helpcontent.HelpContentMetaDataProvider;
 import com.kingsrook.qqq.backend.core.model.metadata.fields.QFieldMetaData;
 import com.kingsrook.qqq.backend.core.model.metadata.fields.QFieldType;
 import com.kingsrook.qqq.backend.core.model.metadata.fields.JsonPathStorage;
+import com.kingsrook.qqq.backend.core.model.metadata.permissions.PermissionLevel;
+import com.kingsrook.qqq.backend.core.model.metadata.permissions.QPermissionRules;
 import com.kingsrook.qqq.backend.module.rdbms.model.metadata.RDBMSBackendMetaData;
 import com.kingsrook.qbits.collaboration.app.CollaborationHome;
 import com.kingsrook.qqq.backend.core.model.dashboard.widgets.TableData;
@@ -59,6 +63,48 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *******************************************************************************/
 public class CustomFieldsTest extends PersonalServiceFixture
 {
+   /*******************************************************************************
+    ** Publication binds stored guidance to sections that did not exist at startup.
+    *******************************************************************************/
+   @Test
+   void publishedSectionReceivesStoredHelp() throws Exception
+   {
+      new HelpContentMetaDataProvider().defineAll(instance, "memory", table ->
+         table.withPermissionRules(new QPermissionRules()
+            .withLevel(PermissionLevel.NOT_PROTECTED)));
+      new QInstanceEnricher(instance).enrich();
+      admin();
+      var help = new InsertAction().execute(new InsertInput("helpContent").withRecords(List.of(new QRecord()
+         .withValue("key", "table:document;section:customFields").withValue("role", "ALL_SCREENS")
+         .withValue("format", "MARKDOWN").withValue("content", "Synthetic dynamic section guidance.")))).getRecords().getFirst();
+      assertThat(help.getErrors()).isNullOrEmpty();
+      QRecord definition = draft("guided", "STRING");
+      FieldDefinitions.apply(definition.getValue("id"), "Publish");
+      assertThat(instance.getTable("document").getSection("customFields").getHelpContents())
+         .anySatisfy(content -> assertThat(content.getContent()).contains("Synthetic dynamic section guidance."));
+   }
+
+   /*******************************************************************************
+    ** A configured string bound rejects writes without replacing persisted values.
+    *******************************************************************************/
+   @Test
+   void publishedStringRejectsValuesBeyondItsMaximumLength() throws Exception
+   {
+      admin();
+      QRecord definition = draft("note", "STRING");
+      new UpdateAction().execute(new UpdateInput(CollaborationTables.FIELD_DEFINITION).withRecords(List.of(
+         new QRecord().withValue("id", definition.getValue("id")).withValue("maxLength", 5))));
+      FieldDefinitions.apply(definition.getValue("id"), "Publish");
+      login("alice");
+      var valid = new UpdateAction().execute(new UpdateInput("document").withRecords(List.of(
+         new QRecord().withValue("id", 1).withValue("cf_note", "valid")))).getRecords().getFirst();
+      assertThat(valid.getErrors()).isNullOrEmpty();
+      var invalid = new UpdateAction().execute(new UpdateInput("document").withRecords(List.of(
+         new QRecord().withValue("id", 1).withValue("cf_note", "too long")))).getRecords().getFirst();
+      assertThat(invalid.getErrors()).isNotEmpty();
+      assertThat(query("cf_note", QCriteriaOperator.EQUALS, "valid")).hasSize(1);
+   }
+
    /*******************************************************************************
     ** Refreshing a SELECT must replace its generated vocabulary and allow later fields.
     *******************************************************************************/
