@@ -116,7 +116,8 @@ abstract class CollaborationJsonSpec extends AbstractJsonEndpointSpec
       return (List.of(new BasicResponse(HttpStatus.BAD_REQUEST, "Invalid input", BasicErrorResponseV1.class.getSimpleName()),
          new BasicResponse(HttpStatus.UNAUTHORIZED, "Sign in required", BasicErrorResponseV1.class.getSimpleName()),
          new BasicResponse(HttpStatus.FORBIDDEN, "Permission denied", BasicErrorResponseV1.class.getSimpleName()),
-         new BasicResponse(HttpStatus.NOT_FOUND, "Not found (including invisible parents)", BasicErrorResponseV1.class.getSimpleName())));
+         new BasicResponse(HttpStatus.NOT_FOUND, "Not found (including invisible parents)", BasicErrorResponseV1.class.getSimpleName()),
+         new BasicResponse(HttpStatus.SERVICE_UNAVAILABLE, "Service temporarily unavailable", BasicErrorResponseV1.class.getSimpleName())));
    }
 
    /*******************************************************************************
@@ -161,14 +162,13 @@ abstract class CollaborationJsonSpec extends AbstractJsonEndpointSpec
          case "cursor" -> "Opaque nextCursor returned by the previous page; omit for the first page.";
          case "before" -> "Timeline continuation token; alias for cursor. Supply only one.";
          case "includeDone" -> "Include completed and cancelled tasks; default false.";
-         case "perConnection" -> "Also return one viewer per live connection (lease) in leases; default false. Since collaboration 1.2.0.";
          case "status" -> "Task status: OPEN (default), DONE or CANCELLED.";
          case "types" -> "Comma-separated AUDIT, ACTIVITY or activity type names (for example COMMENTED).";
          case "q" -> "Text to search in display names or vocabulary.";
          default -> name;
       };
       return (new Parameter().withName(name).withIn(location).withRequired(required).withDescription(description)
-         .withSchema(new Schema().withType(name.equals("limit") ? Type.INTEGER : name.equals("includeDone") || name.equals("perConnection") ? Type.BOOLEAN : Type.STRING)));
+         .withSchema(new Schema().withType(name.equals("limit") ? Type.INTEGER : name.equals("includeDone") ? Type.BOOLEAN : Type.STRING)));
    }
 
    /*******************************************************************************
@@ -214,6 +214,19 @@ abstract class CollaborationJsonSpec extends AbstractJsonEndpointSpec
    protected static <T> Page<T> page(JsonInput input, List<T> values) throws QBadRequestException
    {
       int limit = limit(input);
+      PagePosition position = pagePosition(input);
+      int start = Math.min(position.offset(), values.size());
+      int end = start + Math.min(limit, values.size() - start);
+      String next = end < values.size() ? position.cursor(end) : null;
+      return (new Page<>(values.subList(start, end), next));
+   }
+
+   /*******************************************************************************
+    ** Shared existing offset cursor contract, also used by bounded native lists.
+    ** Scope is a routing check, never authorization or a signed capability.
+    *******************************************************************************/
+   protected static PagePosition pagePosition(JsonInput input) throws QBadRequestException
+   {
       int offset = 0;
       String scope = input.getSpec().defineBasicOperation().getPath() + input.getPathParams().toString()
          + ":" + input.getQueryParam("table") + ":" + input.getQueryParam("pk") + ":" + input.getQueryParam("q");
@@ -239,10 +252,25 @@ abstract class CollaborationJsonSpec extends AbstractJsonEndpointSpec
             throw (new QBadRequestException("Invalid cursor"));
          }
       }
-      int start = Math.min(offset, values.size());
-      int end = start + Math.min(limit, values.size() - start);
-      String next = end < values.size() ? Base64.getUrlEncoder().withoutPadding().encodeToString((prefix + end).getBytes(StandardCharsets.UTF_8)) : null;
-      return (new Page<>(values.subList(start, end), next));
+      return (new PagePosition(offset, prefix));
+   }
+
+   /*******************************************************************************
+    ** Same version, scope and offset bytes as previously emitted by page().
+    *******************************************************************************/
+   protected record PagePosition(int offset, String prefix)
+   {
+      /*******************************************************************************
+       ** Encode only a representable nonnegative continuation offset.
+       *******************************************************************************/
+      String cursor(long next) throws QBadRequestException
+      {
+         if(next < 0 || next > Integer.MAX_VALUE)
+         {
+            throw (new QBadRequestException("Invalid cursor"));
+         }
+         return (Base64.getUrlEncoder().withoutPadding().encodeToString((prefix + next).getBytes(StandardCharsets.UTF_8)));
+      }
    }
 
    /*******************************************************************************
