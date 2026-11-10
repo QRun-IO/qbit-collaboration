@@ -81,6 +81,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  ** dynamic port, random synthetic passwords); the application connects as a
  ** DML-only role, and the superuser is used only for fixture DDL and fault
  ** injection. The attachment row is a minimal stand-in, not a full intake fixture.
+ **
+ ** No Amazon Aurora server is used. The Aurora cases run on this stock PostgreSQL
+ ** 17 server and simulate exactly two things: a function named aurora_version()
+ ** created in the suite's database (so to_regprocedure resolves, as it does on
+ ** Aurora), and full_page_writes turned off on the server (as Aurora reports it).
  *******************************************************************************/
 @EnabledIfSystemProperty(named = "postgresJournalTests", matches = "true")
 class PostgresUploadJournalTest
@@ -107,6 +112,9 @@ class PostgresUploadJournalTest
    /*******************************************************************************
     ** Start only the disposable server with explicit durable settings. pgjdbc
     ** announces the JVM zone as the session TimeZone, so the suite runs in UTC.
+    ** fsync and full_page_writes are set through ALTER SYSTEM rather than on the
+    ** command line, because a command-line value cannot be changed by a reload and
+    ** the Aurora and durability cases need to turn each one off and back on.
     *******************************************************************************/
    @BeforeAll
    static void start() throws Exception
@@ -115,7 +123,7 @@ class PostgresUploadJournalTest
       TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
       postgres = new GenericContainer<>("postgres:17")
          .withEnv("POSTGRES_PASSWORD", ROOT_PASSWORD).withEnv("POSTGRES_DB", DATABASE)
-         .withCommand("postgres", "-c", "fsync=on", "-c", "synchronous_commit=on", "-c", "full_page_writes=on")
+         .withCommand("postgres", "-c", "synchronous_commit=on")
          .withExposedPorts(5432)
          .withCreateContainerCmdModifier(command ->
          {
@@ -138,6 +146,8 @@ class PostgresUploadJournalTest
          statement.execute("ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO " + APP_ROLE);
          statement.execute("ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO " + APP_ROLE);
       }
+      serverSetting("fsync", "on");
+      serverSetting("full_page_writes", "on");
    }
 
 
@@ -174,6 +184,9 @@ class PostgresUploadJournalTest
       execute("ALTER ROLE " + APP_ROLE + " RESET synchronous_commit");
       execute("ALTER ROLE " + APP_ROLE + " RESET default_transaction_isolation");
       execute("ALTER ROLE " + APP_ROLE + " RESET default_transaction_read_only");
+      serverSetting("fsync", "on");
+      serverSetting("full_page_writes", "on");
+      execute("DROP FUNCTION IF EXISTS aurora_version()");
       backend = new PostgreSQLBackendMetaData();
       backend.setName("postgres_journal");
       backend.setDatabaseName(DATABASE);
@@ -441,6 +454,67 @@ class PostgresUploadJournalTest
 
 
    /*******************************************************************************
+    ** The settings query carries the Aurora detection as its eleventh column. As
+    ** the DML-only application role on a stock server it reports false and does not
+    ** raise, so the transaction stays usable; once aurora_version() resolves (the
+    ** simulated Aurora) it reports true.
+    *******************************************************************************/
+   @Test
+   void settingsQueryDetectsAuroraWithoutRaising() throws Exception
+   {
+      assertThat(settingsQueryReportsAurora()).isFalse();
+      simulateAurora();
+      assertThat(settingsQueryReportsAurora()).isTrue();
+   }
+
+
+
+   /*******************************************************************************
+    ** full_page_writes=off is refused on stock PostgreSQL and accepted only once
+    ** the server is detected as Aurora (simulated); removing the detection refuses
+    ** it again, with no row written by a refused call.
+    *******************************************************************************/
+   @Test
+   void fullPageWritesOffIsAcceptedOnlyOnAurora() throws Exception
+   {
+      serverSetting("full_page_writes", "off");
+      assertUnsupported();
+      assertThat(count("collaboration_upload_journal")).isZero();
+      simulateAurora();
+      ConnectionManager.closeConnectionProviders();
+      assertThat(journal.prepare(candidate("aurora")).id()).isPositive();
+      assertThat(count("collaboration_upload_journal")).isEqualTo(1);
+      execute("DROP FUNCTION aurora_version()");
+      assertUnsupported();
+      assertThat(count("collaboration_upload_journal")).isEqualTo(1);
+   }
+
+
+
+   /*******************************************************************************
+    ** Aurora (simulated, full_page_writes=off) gets no other allowance: with
+    ** synchronous_commit off, or with fsync off, it is refused like any server.
+    *******************************************************************************/
+   @Test
+   void auroraIsStillRefusedWithoutSynchronousCommitOrFsync() throws Exception
+   {
+      simulateAurora();
+      serverSetting("full_page_writes", "off");
+      assertThat(journal.prepare(candidate("aurora-baseline")).id()).isPositive();
+      execute("ALTER ROLE " + APP_ROLE + " SET synchronous_commit='off'");
+      assertUnsupported();
+      execute("ALTER ROLE " + APP_ROLE + " RESET synchronous_commit");
+      serverSetting("fsync", "off");
+      assertUnsupported();
+      serverSetting("fsync", "on");
+      ConnectionManager.closeConnectionProviders();
+      assertThat(journal.prepare(candidate("aurora-restored")).id()).isPositive();
+      assertThat(count("collaboration_upload_journal")).isEqualTo(2);
+   }
+
+
+
+   /*******************************************************************************
     ** Physical drift is refused: an unlogged owner table (lost in crash recovery)
     ** and a non-deterministic collation on a journal column.
     *******************************************************************************/
@@ -561,6 +635,75 @@ class PostgresUploadJournalTest
       ConnectionManager.closeConnectionProviders();
       assertThatThrownBy(() -> journal.prepare(candidate("denied"))).isInstanceOf(UploadJournalException.class)
          .extracting(e -> ((UploadJournalException) e).getReason()).isEqualTo(Reason.UNSUPPORTED_BACKEND);
+   }
+
+
+
+   /*******************************************************************************
+    ** Make this stock server look like Amazon Aurora PostgreSQL to the detection:
+    ** a function named aurora_version() in the suite's schema. Nothing else about
+    ** Aurora is simulated by this call.
+    *******************************************************************************/
+   private void simulateAurora() throws SQLException
+   {
+      execute("CREATE FUNCTION aurora_version() RETURNS text LANGUAGE sql AS 'SELECT ''17.9''::text'");
+   }
+
+
+
+   /*******************************************************************************
+    ** Run the production settings query as the application role inside one
+    ** transaction, then prove that transaction was not aborted by it.
+    *******************************************************************************/
+   private boolean settingsQueryReportsAurora() throws SQLException
+   {
+      try(Connection connection = DriverManager.getConnection(appUrl(), APP_ROLE, APP_PASSWORD); Statement statement = connection.createStatement())
+      {
+         connection.setAutoCommit(false);
+         boolean aurora;
+         try(ResultSet settings = statement.executeQuery(PostgresJournalDatabase.SETTINGS))
+         {
+            assertThat(settings.getMetaData().getColumnCount()).isEqualTo(11);
+            assertThat(settings.next()).isTrue();
+            aurora = settings.getBoolean(11);
+            assertThat(settings.wasNull()).isFalse();
+         }
+         try(ResultSet stillUsable = statement.executeQuery("SELECT 1"))
+         {
+            assertThat(stillUsable.next()).isTrue();
+         }
+         connection.rollback();
+         return (aurora);
+      }
+   }
+
+
+
+   /*******************************************************************************
+    ** Change a reload-level (sighup) setting of the disposable server and wait
+    ** until a new session reports it, so the next pooled session observes it too.
+    *******************************************************************************/
+   private static void serverSetting(String name, String value) throws Exception
+   {
+      try(Connection connection = root(); Statement statement = connection.createStatement())
+      {
+         statement.execute("ALTER SYSTEM SET " + name + "=" + value);
+         statement.execute("SELECT pg_reload_conf()");
+      }
+      long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+      while(System.nanoTime() < deadline)
+      {
+         try(Connection connection = root(); Statement statement = connection.createStatement();
+            ResultSet setting = statement.executeQuery("SELECT current_setting('" + name + "')"))
+         {
+            if(setting.next() && value.equals(setting.getString(1)))
+            {
+               return;
+            }
+         }
+         Thread.sleep(100);
+      }
+      throw (new IllegalStateException("The disposable server did not apply " + name + "=" + value + "."));
    }
 
 
