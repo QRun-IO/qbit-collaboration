@@ -33,7 +33,8 @@ import com.kingsrook.qqq.backend.core.realtime.RealtimeBus;
 import com.kingsrook.qqq.backend.core.realtime.RealtimeMessage;
 
 /*******************************************************************************
- ** Identifier-only hints, published after successful commit.
+ ** Identifier-only hints, published after successful commit. A tag assignment
+ ** also clears what this node remembers about untagged tables (TaggedTables).
  *******************************************************************************/
 public class CollaborationRealtime implements RecordChangeListenerInterface
 {
@@ -55,6 +56,7 @@ public class CollaborationRealtime implements RecordChangeListenerInterface
    public void onRecordsChanged(RecordChangeEvent change) throws QException
    {
       var instance = QContext.getQInstance();
+      java.util.Set<String> newlyTaggedTables = new java.util.HashSet<>();
       for(int index = 0; index < change.getRecords().size(); index++)
       {
          var row = new com.kingsrook.qqq.backend.core.model.data.QRecord(change.getRecords().get(index));
@@ -69,6 +71,13 @@ public class CollaborationRealtime implements RecordChangeListenerInterface
          if(table == null || id == null)
          {
             continue;
+         }
+         if(CollaborationTables.RECORD_TAG.equals(change.getTableName()) && change.getType() != RecordChangeType.DELETE && newlyTaggedTables.add(table))
+         {
+            ////////////////////////////////////////////////////////////////////////
+            // the Tags field skips tables known to have no assignment: forget it //
+            ////////////////////////////////////////////////////////////////////////
+            com.kingsrook.qbits.collaboration.tags.TaggedTables.assignmentsChanged(table, change.getTransaction());
          }
          String event = switch(change.getTableName())
          {
