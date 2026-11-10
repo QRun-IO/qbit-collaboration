@@ -47,14 +47,25 @@ import com.kingsrook.qqq.backend.module.rdbms.model.metadata.RDBMSTableBackendDe
  ** pair, on the native QQQ postgres backend (vendor and backend type "postgres").
  ** Observation only: no schema migration and no session or server setting is
  ** changed at runtime.
+ **
+ ** Amazon Aurora PostgreSQL 17 is the one qualified variant: it is held to every
+ ** rule here except full_page_writes, which Aurora reports as "off" and does not
+ ** let a deployment change (see tornPagesPrevented).
  *******************************************************************************/
 final class PostgresJournalDatabase
 {
    static final String VENDOR = "postgres";
 
-   private static final String SETTINGS = "SELECT current_setting('server_version_num')::int, current_setting('transaction_read_only'), pg_is_in_recovery(),"
+   /////////////////////////////////////////////////////////////////////////////////////////////
+   // Column 11 detects Amazon Aurora PostgreSQL inside the same statement. to_regprocedure   //
+   // returns NULL when no aurora_version() function resolves, so it is true on Aurora, false //
+   // on stock PostgreSQL 17 and never raises. Calling aurora_version() directly would abort  //
+   // the transaction on stock PostgreSQL, and pg_proc does not list the function on Aurora.  //
+   /////////////////////////////////////////////////////////////////////////////////////////////
+   static final String SETTINGS = "SELECT current_setting('server_version_num')::int, current_setting('transaction_read_only'), pg_is_in_recovery(),"
       + " current_setting('synchronous_commit'), current_setting('fsync'), current_setting('full_page_writes'), current_setting('TimeZone'),"
-      + " (SELECT setting::bigint FROM pg_settings WHERE name='lock_timeout'), current_setting('transaction_isolation'), current_database()";
+      + " (SELECT setting::bigint FROM pg_settings WHERE name='lock_timeout'), current_setting('transaction_isolation'), current_database(),"
+      + " to_regprocedure('aurora_version()') IS NOT NULL";
 
    private static final String TABLES = "SELECT c.relname, c.relkind, c.relpersistence FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace"
       + " WHERE n.nspname=current_schema() AND c.relname = ANY(?)";
@@ -124,7 +135,8 @@ final class PostgresJournalDatabase
          try(ResultSet settings = statement.executeQuery(SETTINGS))
          {
             if(!settings.next() || settings.getInt(1) / 10000 != 17 || !"off".equals(settings.getString(2)) || settings.getBoolean(3)
-               || !Set.of("on", "remote_apply").contains(settings.getString(4)) || !"on".equals(settings.getString(5)) || !"on".equals(settings.getString(6))
+               || !Set.of("on", "remote_apply").contains(settings.getString(4)) || !"on".equals(settings.getString(5))
+               || !tornPagesPrevented(settings.getString(6), settings.getBoolean(11))
                || !Set.of("UTC", "Etc/UTC").contains(settings.getString(7)) || settings.getLong(8) < 1 || settings.getLong(8) > 5000
                || !"read committed".equals(settings.getString(9)) || !catalog.equals(settings.getString(10)))
             {
@@ -143,6 +155,28 @@ final class PostgresJournalDatabase
          }
       }
       requireTables(connection, names);
+   }
+
+
+
+   /*******************************************************************************
+    ** The torn-page rule, as a pure decision over the observed full_page_writes
+    ** value and the Aurora detection column.
+    **
+    ** Stock PostgreSQL must report full_page_writes "on": after a crash that leaves
+    ** a partly written page, recovery repairs it from the full page image in the
+    ** write-ahead log, so "off" there can lose committed journal rows.
+    **
+    ** Amazon Aurora PostgreSQL reports full_page_writes "off" (measured on engine
+    ** 17.9: source default, and the parameter is not in the cluster parameter group,
+    ** so a deployment cannot turn it on). Its storage layer does not write torn
+    ** pages, so the protection is not needed there. "off" is therefore accepted
+    ** only when the server is Aurora; every other rule (synchronous_commit, fsync,
+    ** recovery, isolation, time zone, lock timeout) stays as strict on Aurora.
+    *******************************************************************************/
+   static boolean tornPagesPrevented(String fullPageWrites, boolean aurora)
+   {
+      return ("on".equals(fullPageWrites) || (aurora && "off".equals(fullPageWrites)));
    }
 
 
