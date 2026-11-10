@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import com.kingsrook.qbits.collaboration.model.CollaborationTables;
+import com.kingsrook.qbits.collaboration.permissions.CollaborationPermissions;
 import com.kingsrook.qbits.collaboration.tags.TagEntry;
 import com.kingsrook.qbits.collaboration.tags.TaggedTables;
 import com.kingsrook.qbits.collaboration.tags.TagsService;
@@ -252,6 +253,27 @@ class TagLookupStatementBudgetTest extends PersonalServiceFixture
 
 
    /*******************************************************************************
+    ** Browsing one of this qbit's child tables authorizes each distinct parent
+    ** once, not once per row (61 rows on two parents ran 61 parent reads before).
+    *******************************************************************************/
+   @Test
+   void childRowsSharingAParentCostOneParentLookup() throws Exception
+   {
+      List<QRecord> tasks = new ArrayList<>();
+      for(int id = 1; id <= 61; id++)
+      {
+         tasks.add(new QRecord().withValue("id", id).withValue("tableName", "document").withValue("recordId", id == 61 ? "2" : "1")
+            .withValue("title", "Task " + id).withValue("assigneeUserId", "alice").withValue("createdByUserId", "alice")
+            .withValue("status", "OPEN").withValue("parentDeleted", false));
+      }
+      MemoryRecordStore.getInstance().insert(new InsertInput(CollaborationTables.TASK).withRecords(tasks), true);
+      login("alice", CollaborationPermissions.VIEW);
+      assertThat(backendQueries(() -> assertThat(new QueryAction().execute(new QueryInput(CollaborationTables.TASK)).getRecords()).hasSize(61)).get("document")).isEqualTo(2L);
+   }
+
+
+
+   /*******************************************************************************
     ** A static cache that is not registered would go stale on the other nodes.
     *******************************************************************************/
    @Test
@@ -312,6 +334,18 @@ class TagLookupStatementBudgetTest extends PersonalServiceFixture
     *******************************************************************************/
    private Map<String, Long> collaborationQueries(UnsafeVoidVoidMethod<Exception> work) throws Exception
    {
+      Map<String, Long> result = backendQueries(work);
+      result.keySet().removeIf(table -> !table.startsWith(CollaborationQBitConfig.TABLE_NAME_PREFIX));
+      return (result);
+   }
+
+
+
+   /*******************************************************************************
+    ** Every backend query while the work runs, by table.
+    *******************************************************************************/
+   private Map<String, Long> backendQueries(UnsafeVoidVoidMethod<Exception> work) throws Exception
+   {
       MemoryRecordStore.resetStatistics();
       MemoryRecordStore.setCollectStatistics(true);
       try
@@ -321,11 +355,7 @@ class TagLookupStatementBudgetTest extends PersonalServiceFixture
          List<AbstractActionInput> inputs = MemoryRecordStore.getActionInputs().get(QueryInput.class);
          for(AbstractActionInput input : inputs == null ? List.<AbstractActionInput>of() : inputs)
          {
-            String table = ((QueryInput) input).getTableName();
-            if(table.startsWith(CollaborationQBitConfig.TABLE_NAME_PREFIX))
-            {
-               result.merge(table, 1L, Long::sum);
-            }
+            result.merge(((QueryInput) input).getTableName(), 1L, Long::sum);
          }
          return (result);
       }
