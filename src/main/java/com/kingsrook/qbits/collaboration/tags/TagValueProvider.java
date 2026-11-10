@@ -45,16 +45,26 @@ public class TagValueProvider implements VirtualFieldValueProviderInterface
 {
    /*******************************************************************************
     ** Batch both assignments and vocabulary; never recursively load parent records.
+    ** A table without any assignment costs no statement: core selects this field
+    ** for every read that names no fields, so untagged tables must stay free.
     *******************************************************************************/
    @Override
    public void fill(QTableMetaData table, String fieldName, List<QRecord> records, QueryInput origin) throws QException
    {
+      if(!TaggedTables.mayHaveAssignments(table.getName(), origin.getTransaction()))
+      {
+         for(QRecord record : records)
+         {
+            record.setValue(fieldName, null);
+         }
+         return;
+      }
+      QTableMetaData metadata = QContext.getQInstance().getTable(CollaborationTables.RECORD_TAG).clone();
+      metadata.withCustomizers(null);
+      metadata.getSupplementalMetaData().remove(RecordReferenceTableMetaData.NAME);
       for(List<QRecord> page : CollectionUtils.getPages(records, 500))
       {
          List<String> ids = page.stream().map(record -> String.valueOf(record.getValue(table.getPrimaryKeyField()))).distinct().toList();
-         QTableMetaData metadata = QContext.getQInstance().getTable(CollaborationTables.RECORD_TAG).clone();
-         metadata.withCustomizers(null);
-         metadata.getSupplementalMetaData().remove(RecordReferenceTableMetaData.NAME);
          QueryInput input = new QueryInput(CollaborationTables.RECORD_TAG).withTransaction(origin.getTransaction()).withFilter(new QQueryFilter()
             .withCriteria("tableName", QCriteriaOperator.EQUALS, table.getName()).withCriteria("recordId", QCriteriaOperator.IN, ids)
             .withCriteria("parentDeleted", QCriteriaOperator.EQUALS, false));

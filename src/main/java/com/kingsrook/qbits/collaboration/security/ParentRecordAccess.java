@@ -82,6 +82,42 @@ public final class ParentRecordAccess
    }
 
    /*******************************************************************************
+    ** One result set's parent checks: rows that share a parent cost one lookup.
+    ** The session and transaction do not change within the call that creates it,
+    ** so never keep an instance beyond that call.
+    *******************************************************************************/
+   public static final class ResultSetParents
+   {
+      private final java.util.Map<java.util.List<String>, Boolean> visible = new java.util.HashMap<>();
+
+      /*******************************************************************************
+       ** Same outcome as ParentRecordAccess.requireVisibleParent for every row.
+       *******************************************************************************/
+      public void requireVisible(String tableName, String recordId) throws QException
+      {
+         java.util.List<String> parent = java.util.Arrays.asList(tableName, recordId);
+         Boolean known = visible.get(parent);
+         if(known == null)
+         {
+            try
+            {
+               requireVisibleParent(tableName, recordId);
+               known = true;
+            }
+            catch(QNotFoundException expected)
+            {
+               known = false;
+            }
+            visible.put(parent, known);
+         }
+         if(!known)
+         {
+            throw (new QNotFoundException("Not found"));
+         }
+      }
+   }
+
+   /*******************************************************************************
     ** Core record capability checks include parent WRITE locks for implied grants.
     *******************************************************************************/
    public static void requireFeature(String tableName, Serializable recordId, String feature) throws QException
