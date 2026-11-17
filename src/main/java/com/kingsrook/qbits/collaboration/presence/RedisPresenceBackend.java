@@ -32,6 +32,8 @@ import com.kingsrook.qqq.backend.core.exceptions.QServiceUnavailableException;
  *******************************************************************************/
 public class RedisPresenceBackend implements PresenceBackend
 {
+   private static final String RECOVERING = "Presence is recovering; active viewers are rejoining. Please retry.";
+
    private final RedisPresenceStore store;
    private final String audience;
 
@@ -147,12 +149,20 @@ public class RedisPresenceBackend implements PresenceBackend
       }
       catch(PresenceRecoveringException recovering)
       {
-         throw (new QServiceUnavailableException("Presence is recovering; active viewers are rejoining. Please retry."));
+         throw (new QServiceUnavailableException(RECOVERING));
       }
       catch(RuntimeException failure)
       {
          throw (unavailable());
       }
+   }
+
+   /***************************************************************************
+    ** Recovery ends by itself after one lease lifetime; other failures do not.
+    ***************************************************************************/
+   public static boolean isRecovering(QServiceUnavailableException failure)
+   {
+      return (RECOVERING.equals(failure.getMessage()));
    }
 
    /***************************************************************************

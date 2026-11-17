@@ -87,6 +87,7 @@ public final class CollaborationHome
    public static final String NO_TAGS = "No tags yet. Tags appear here once someone creates one on a record.";
    public static final String NO_FIELDS = "No custom fields yet. Define one under Custom fields.";
    public static final String PRESENCE_ADMIN_ONLY = "Who's here is visible to collaboration administrators.";
+   public static final String PRESENCE_UNAVAILABLE = "Who's here is temporarily unavailable. Try again shortly.";
 
 
 
@@ -277,16 +278,9 @@ public final class CollaborationHome
          else
          {
             counts = new java.util.TreeMap<>();
-            var backend = new com.kingsrook.qbits.collaboration.presence.RedisPresenceBackend(redis);
-            // Read only known table rooms in the administrator's authenticated tenant.
-            // Never scan Redis keys or silently substitute local counts on failure.
-            for(String tableName : instance.getTables().keySet())
+            if(!readSharedCounts(instance, redis, counts))
             {
-               int viewers = backend.snapshot(tableName, null).size();
-               if(viewers > 0)
-               {
-                  counts.put(tableName, viewers);
-               }
+               return (table("Who's here", PRESENCE_UNAVAILABLE, List.of(), column("Table", "table", "left"), column("People", "viewers", "right")));
             }
          }
          counts.forEach((table, viewers) ->
@@ -298,6 +292,49 @@ public final class CollaborationHome
          });
       }
       return (table("Who's here", admin ? NOBODY_HERE : PRESENCE_ADMIN_ONLY, rows, column("Table", "table", "left"), column("People", "viewers", "right")));
+   }
+
+
+
+   /*******************************************************************************
+    ** Read only known table rooms in the administrator's authenticated tenant;
+    ** never scan Redis keys or substitute node-local counts. False means the
+    ** counts are incomplete and must not be shown. A recovering room does not
+    ** stop the reading, so every room's interval starts on the same visit instead
+    ** of one room per visit; any other failure stops it at once.
+    *******************************************************************************/
+   private static boolean readSharedCounts(com.kingsrook.qqq.backend.core.model.metadata.QInstance instance,
+      com.kingsrook.qbits.collaboration.presence.RedisPresenceConfig redis, Map<String, Integer> counts)
+   {
+      boolean complete = true;
+      try
+      {
+         var backend = new com.kingsrook.qbits.collaboration.presence.RedisPresenceBackend(redis);
+         for(String tableName : instance.getTables().keySet())
+         {
+            try
+            {
+               int viewers = backend.snapshot(tableName, null).size();
+               if(viewers > 0)
+               {
+                  counts.put(tableName, viewers);
+               }
+            }
+            catch(com.kingsrook.qqq.backend.core.exceptions.QServiceUnavailableException unavailable)
+            {
+               if(!com.kingsrook.qbits.collaboration.presence.RedisPresenceBackend.isRecovering(unavailable))
+               {
+                  throw (unavailable);
+               }
+               complete = false;
+            }
+         }
+      }
+      catch(com.kingsrook.qqq.backend.core.exceptions.QServiceUnavailableException unavailable)
+      {
+         complete = false;
+      }
+      return (complete);
    }
 
 

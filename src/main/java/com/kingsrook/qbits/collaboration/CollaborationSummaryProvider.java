@@ -21,23 +21,35 @@
 
 package com.kingsrook.qbits.collaboration;
 
+import java.io.Serializable;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import com.kingsrook.qbits.collaboration.model.CollaborationTables;
+import com.kingsrook.qbits.collaboration.presence.PresenceService;
 import com.kingsrook.qqq.backend.core.actions.collaboration.RecordFeatureSummaryProviderInterface;
 import com.kingsrook.qqq.backend.core.actions.collaboration.RecordFeaturesResolver;
 import com.kingsrook.qqq.backend.core.context.QContext;
 import com.kingsrook.qqq.backend.core.exceptions.QException;
+import com.kingsrook.qqq.backend.core.exceptions.QServiceUnavailableException;
+import com.kingsrook.qqq.backend.core.logging.QLogger;
 import com.kingsrook.qqq.backend.core.model.actions.tables.query.QCriteriaOperator;
 import com.kingsrook.qqq.backend.core.model.actions.tables.query.QQueryFilter;
 import com.kingsrook.qqq.backend.core.model.data.QRecord;
 import com.kingsrook.qqq.backend.core.model.metadata.collaboration.RecordFeature;
 import com.kingsrook.qqq.backend.core.model.metadata.collaboration.RecordFeatureSummary;
 import com.kingsrook.qqq.backend.core.model.metadata.collaboration.RecordReference;
+import static com.kingsrook.qqq.backend.core.logging.LogUtils.logPair;
 
 /*******************************************************************************
  ** Caller-scoped values for the core record features endpoint.
  *******************************************************************************/
 public class CollaborationSummaryProvider implements RecordFeatureSummaryProviderInterface
 {
+   public static final String PRESENCE_EXTENSION = "presence";
+   public static final String PRESENCE_UNAVAILABLE = "unavailable";
+
+   private static final QLogger LOG = QLogger.getLogger(CollaborationSummaryProvider.class);
+
    /*******************************************************************************
     ** Core has already checked the parent; omit values for disabled features.
     *******************************************************************************/
@@ -49,15 +61,7 @@ public class CollaborationSummaryProvider implements RecordFeatureSummaryProvide
       String user = PersonalRecords.currentUserId();
       if(features.isEnabled(RecordFeature.PRESENCE))
       {
-         summary.setPresence(new com.kingsrook.qbits.collaboration.presence.PresenceService().snapshot(ref.tableName(), id).stream().map(viewer ->
-         {
-            java.util.Map<String, java.io.Serializable> entry = new java.util.LinkedHashMap<>();
-            entry.put("userId", viewer.userId());
-            entry.put("displayName", viewer.displayName());
-            entry.put("mode", viewer.mode());
-            entry.put("fieldName", viewer.fieldName());
-            return (entry);
-         }).toList());
+         contributePresence(ref.tableName(), id, summary);
       }
       if(features.isEnabled(RecordFeature.FAVORITES))
       {
@@ -108,6 +112,34 @@ public class CollaborationSummaryProvider implements RecordFeatureSummaryProvide
                summary.setAssignee(parent.getValueString(ownership.getAssigneeFieldName()));
             }
          }
+      }
+   }
+
+   /*******************************************************************************
+    ** Presence is advisory: a recovering or unreachable shared store must not fail
+    ** the whole summary. The list stays unset, because an empty list means a room
+    ** that was read and is empty, and the provider extension says why. Presence's
+    ** own endpoints keep answering service-unavailable.
+    *******************************************************************************/
+   private static void contributePresence(String tableName, String id, RecordFeatureSummary summary) throws QException
+   {
+      try
+      {
+         summary.setPresence(new PresenceService().snapshot(tableName, id).stream().map(viewer ->
+         {
+            Map<String, Serializable> entry = new LinkedHashMap<>();
+            entry.put("userId", viewer.userId());
+            entry.put("displayName", viewer.displayName());
+            entry.put("mode", viewer.mode());
+            entry.put("fieldName", viewer.fieldName());
+            return (entry);
+         }).toList());
+      }
+      catch(QServiceUnavailableException unavailable)
+      {
+         summary.setPresence(null);
+         summary.getExtensions().put(PRESENCE_EXTENSION, new LinkedHashMap<>(Map.of("status", PRESENCE_UNAVAILABLE)));
+         LOG.debug("Presence is unavailable; the record features summary reports it as unavailable", logPair("tableName", tableName));
       }
    }
 }
