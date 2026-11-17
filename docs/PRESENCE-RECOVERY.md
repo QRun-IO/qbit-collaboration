@@ -28,6 +28,40 @@ later empty snapshots can be known-empty. The guard has no TTL; tenant-retiremen
 operations and long-term guard storage must be included in operational capacity
 qualification.
 
+## Scope of the unavailable answer
+
+Recovery and store failures are answered as service-unavailable only by the
+presence endpoints (`/presence`, `/presence/leases`, `/presence/leases/renew`).
+Responses that merely include presence do not fail with it. The core record
+features summary is built as usual, leaves `presence` unset and carries
+`extensions.presence.status = "unavailable"`; without that extension an empty
+or absent `presence` means a room that was read. The Who's here card shows a
+sentence instead of counts, never partial or node-local counts. The card reads
+every table's room; a recovering room does not stop that reading, so one visit
+starts the interval of every room, while any other failure stops it at once.
+
+## When the interval starts
+
+The interval starts on the first touch of a table's room when its guard is
+missing, or when the table projections are empty before the guard's latest
+issued expiry. Normal use cannot produce the second case: every write that
+advances that expiry (reservation, renewal, legacy heartbeat or departure)
+also leaves a table member expiring at exactly that instant (a departure
+leaves a marker, it does not remove the member), and the key lifetimes are set
+in the same script. A person who opens a table and leaves, a
+reservation that is never activated and ordinary idle expiry all end in a
+known-empty room under the same generation
+(`RedisPresenceRecoveryTest.normalUseNeverRestartsRecovery`).
+
+The first touch of a table that has no guard still starts an interval, even in
+a store that has never held presence. An empty store that never had viewers and
+a store that just lost its viewers are the same bytes: anything that could tell
+them apart lives in the same keyspace and is lost with it, and a marker shared
+by all tables would sit in another hash slot than the table's room, outside
+what one script may read on Redis Cluster. Treating a missing guard as
+known-empty would report a viewer who is still on a page as absent after a
+loss, which is what the guard exists to prevent.
+
 ## Controlled restore
 
 The host configuration has a bounded `recoveryGeneration`, default `initial`,

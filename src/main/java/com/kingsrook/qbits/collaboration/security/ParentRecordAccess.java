@@ -23,6 +23,7 @@ package com.kingsrook.qbits.collaboration.security;
 
 import java.io.Serializable;
 import com.kingsrook.qbits.collaboration.CollaborationQBitConfig;
+import com.kingsrook.qqq.backend.core.actions.permissions.PermissionEnforcement;
 import com.kingsrook.qqq.backend.core.actions.permissions.PermissionsHelper;
 import com.kingsrook.qqq.backend.core.actions.permissions.TablePermissionSubType;
 import com.kingsrook.qqq.backend.core.context.QContext;
@@ -30,6 +31,7 @@ import com.kingsrook.qqq.backend.core.exceptions.QException;
 import com.kingsrook.qqq.backend.core.exceptions.QNotFoundException;
 import com.kingsrook.qqq.backend.core.exceptions.QPermissionDeniedException;
 import com.kingsrook.qqq.backend.core.model.actions.tables.get.GetInput;
+import com.kingsrook.qqq.backend.core.model.actions.tables.query.QueryInput;
 import com.kingsrook.qqq.backend.core.model.data.QRecord;
 import com.kingsrook.qqq.backend.core.model.metadata.tables.QTableMetaData;
 
@@ -53,6 +55,27 @@ public final class ParentRecordAccess
       QTableMetaData table = tableName == null ? null : QContext.getQInstance().getTable(tableName);
       return (table != null && table.getPrimaryKeyField() != null && !tableName.startsWith(CollaborationQBitConfig.TABLE_NAME_PREFIX)
          && PermissionsHelper.hasTablePermission(new GetInput(tableName), tableName, TablePermissionSubType.READ));
+   }
+
+   /*******************************************************************************
+    ** Whether core would let the current session query every one of these tables.
+    ** This is the table READ check, asked with an enforced query input, that core
+    ** applies to the tables of a sub-query. A host may protect this qbit's tables
+    ** more strictly than their defaults; a filter that reaches them through a
+    ** sub-query is then refused as a whole.
+    *******************************************************************************/
+   public static boolean sessionMayQuery(String... tableNames)
+   {
+      for(String tableName : tableNames)
+      {
+         QueryInput probe = new QueryInput(tableName);
+         probe.setPermissionEnforcement(PermissionEnforcement.ENFORCE);
+         if(!PermissionsHelper.hasTablePermission(probe, tableName, TablePermissionSubType.READ))
+         {
+            return (false);
+         }
+      }
+      return (true);
    }
 
    /*******************************************************************************

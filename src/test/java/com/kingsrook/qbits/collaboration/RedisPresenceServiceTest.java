@@ -309,8 +309,15 @@ class RedisPresenceServiceTest extends PersonalServiceFixture
             assertThatThrownBy(() -> service.heartbeat("tab", "document", "3", "VIEWING", null, 1L))
                .isInstanceOf(QNotFoundException.class);
             admin();
-            assertThatThrownBy(com.kingsrook.qbits.collaboration.app.CollaborationHome::presence)
-               .isInstanceOf(QServiceUnavailableException.class);
+            var unavailable = com.kingsrook.qbits.collaboration.app.CollaborationHome.presence();
+            assertThat(unavailable.getRows()).isEmpty();
+            assertThat(unavailable.getNoRowsFoundHTML()).isEqualTo(com.kingsrook.qbits.collaboration.app.CollaborationHome.PRESENCE_UNAVAILABLE);
+            var summary = com.kingsrook.qqq.backend.core.actions.collaboration.RecordFeatureSummaryHelper.summarize(instance.getTable("document"),
+               com.kingsrook.qbits.collaboration.security.ParentRecordAccess.requireVisibleParent("document", 1));
+            assertThat(summary.getPresence()).isNull();
+            assertThat(summary.getExtensions().get(CollaborationSummaryProvider.PRESENCE_EXTENSION))
+               .isEqualTo(java.util.Map.of("status", CollaborationSummaryProvider.PRESENCE_UNAVAILABLE));
+            assertThat(summary.getCounts()).containsKeys("openComments", "openTasks", "tags", "attachments", "followers");
          }
          finally
          {

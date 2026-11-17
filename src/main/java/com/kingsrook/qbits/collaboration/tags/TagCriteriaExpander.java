@@ -25,6 +25,7 @@ import java.io.Serializable;
 import java.util.List;
 import com.kingsrook.qbits.collaboration.CollaborationRecords;
 import com.kingsrook.qbits.collaboration.model.CollaborationTables;
+import com.kingsrook.qbits.collaboration.security.ParentRecordAccess;
 import com.kingsrook.qqq.backend.core.actions.tables.query.CriteriaExpansionContext;
 import com.kingsrook.qqq.backend.core.actions.tables.query.SearchTermKind;
 import com.kingsrook.qqq.backend.core.actions.tables.query.VirtualFieldCriteriaExpanderInterface;
@@ -136,10 +137,17 @@ public class TagCriteriaExpander implements VirtualFieldCriteriaExpanderInterfac
 
    /*******************************************************************************
     ** Ordinary search matches labels; hash search matches an exact normalized name.
+    ** A session that may not query the tag tables gets no tag matches: core refuses
+    ** a whole search for one refused sub-query table, and a text search must not
+    ** fail because of tags. An explicit Tags criterion is still refused by core.
     *******************************************************************************/
    @Override
    public QQueryFilter expandSearchTerm(QTableMetaData table, String term, SearchTermKind kind, CriteriaExpansionContext context) throws QException
    {
+      if(!ParentRecordAccess.sessionMayQuery(CollaborationTables.RECORD_TAG, CollaborationTables.TAG))
+      {
+         return (null);
+      }
       QQueryFilter tags = TagsService.vocabularyFilter(table.getName()).withCriteria("approved", QCriteriaOperator.EQUALS, true)
          .withCriteria(kind == SearchTermKind.TAG ? "name" : "label", kind == SearchTermKind.TAG ? QCriteriaOperator.EQUALS : QCriteriaOperator.CONTAINS,
             kind == SearchTermKind.TAG ? TagsService.normalize(term) : term);
