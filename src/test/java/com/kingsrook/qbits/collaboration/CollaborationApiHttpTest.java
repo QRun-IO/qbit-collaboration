@@ -138,6 +138,13 @@ class CollaborationApiHttpTest extends PersonalServiceFixture
    @Test
    void unavailablePresenceHttp() throws Exception
    {
+      String tab = "{\"connectionId\":\"tab\",\"table\":\"document\",\"pk\":\"1\",\"mode\":\"VIEWING\"}";
+      ok("POST", "/presence", tab);
+      JsonNode local = json(nativeGet("/table/document/1/features", "alice"), 200);
+      assertThat(local.path("presence")).hasSize(1);
+      assertThat(local.at("/presence/0/userId").asText()).isEqualTo("alice");
+      assertThat(local.path("extensions").has(CollaborationSummaryProvider.PRESENCE_EXTENSION)).isFalse();
+      ok("DELETE", "/presence", "{\"connectionId\":\"tab\",\"table\":\"document\",\"pk\":\"1\"}");
       config.withRedisPresence(new com.kingsrook.qbits.collaboration.presence.RedisPresenceConfig()
          .withConnectionName("not-started").withDeployment("test").withApplication("fixture")
          .withScopeProvider(new QCodeReference(RedisPresenceServiceTest.TenantScope.class)));
@@ -147,6 +154,75 @@ class CollaborationApiHttpTest extends PersonalServiceFixture
       assertError(400, "POST", "/presence", "{\"connectionId\":\"tab\",\"table\":\"document\",\"pk\":\"1\",\"mode\":\"VIEWING\"}", "alice");
       assertError(503, "DELETE", "/presence", "{\"connectionId\":\"tab\",\"table\":\"document\",\"pk\":\"1\"}", "alice");
       assertError(404, "GET", "/presence?table=document&pk=3", null, "alice");
+      assertFeaturesReportPresenceUnavailable(0, 0);
+      assertThat(nativeGet("/table/document/3/features", "alice").statusCode()).isEqualTo(404);
+   }
+
+   /***************************************************************************
+    ** Presence trouble never fails the core record features summary: the other
+    ** parts are served and presence is reported unavailable, while presence's
+    ** own endpoint keeps answering service-unavailable.
+    ***************************************************************************/
+   @Test
+   void recordFeaturesSurvivePresenceRecoveryAndFailure() throws Exception
+   {
+      ok("POST", "/records/document/1/comments", "{\"body\":\"First\"}");
+      ok("POST", "/records/document/1/tasks", "{\"title\":\"Review\"}");
+      try(var redis = RedisFixtures.redis())
+      {
+         redis.start();
+         new com.kingsrook.qbits.redis.RedisQBitProducer().withQBitConfig(new com.kingsrook.qbits.redis.RedisQBitConfig()
+            .withConnection("presence", new com.kingsrook.qbits.redis.RedisConnectionConfig()
+               .withHost(RedisFixtures.host(redis)).withPort(RedisFixtures.port(redis)).withTls(false)
+               .withConnectionTimeoutMillis(200).withSocketTimeoutMillis(1000))).produce(instance);
+         config.withRedisPresence(new com.kingsrook.qbits.collaboration.presence.RedisPresenceConfig()
+            .withConnectionName("presence").withDeployment("test").withApplication("features-summary")
+            .withScopeProvider(new QCodeReference(RedisPresenceServiceTest.TenantScope.class)));
+         var runtime = new com.kingsrook.qbits.redis.RedisRuntimeService();
+         try
+         {
+            runtime.start(instance);
+            // The first touch of a room in a store with no state is recovering.
+            assertFeaturesReportPresenceUnavailable(1, 1);
+            assertThat(json(request("GET", "/presence?table=document&pk=1", null, "alice"), 503).path("message").asText()).contains("recovering");
+            admin();
+            var recovering = com.kingsrook.qbits.collaboration.app.CollaborationHome.presence();
+            assertThat(recovering.getRows()).isEmpty();
+            assertThat(recovering.getNoRowsFoundHTML()).isEqualTo(com.kingsrook.qbits.collaboration.app.CollaborationHome.PRESENCE_UNAVAILABLE);
+            // One visit starts the interval of every table's room, not one room per visit.
+            assertThat(com.kingsrook.qbits.redis.RedisRuntimeService.connection(instance, "presence").client().keys("*:recovery"))
+               .hasSize(instance.getTables().size());
+            redis.stop();
+            assertFeaturesReportPresenceUnavailable(1, 1);
+            assertThat(json(request("GET", "/presence?table=document&pk=1", null, "alice"), 503).path("message").asText()).contains("temporarily unavailable");
+         }
+         finally
+         {
+            runtime.stop();
+            runtime.afterApplicationStop();
+         }
+      }
+   }
+
+   /***************************************************************************
+    ** The summary answers 200 with every other part intact; presence is unset
+    ** and the provider extension says it is unavailable.
+    ***************************************************************************/
+   private void assertFeaturesReportPresenceUnavailable(int openComments, int openTasks) throws Exception
+   {
+      JsonNode summary = json(nativeGet("/table/document/1/features", "alice"), 200);
+      assertThat(summary.hasNonNull("presence")).isFalse();
+      assertThat(summary.at("/extensions/" + CollaborationSummaryProvider.PRESENCE_EXTENSION + "/status").asText()).isEqualTo(CollaborationSummaryProvider.PRESENCE_UNAVAILABLE);
+      assertThat(summary.path("tableName").asText()).isEqualTo("document");
+      assertThat(summary.path("primaryKey").asText()).isEqualTo("1");
+      assertThat(summary.path("features").toString()).contains("PRESENCE").contains("COMMENTS");
+      assertThat(summary.at("/counts/openComments").asInt(-1)).isEqualTo(openComments);
+      assertThat(summary.at("/counts/openTasks").asInt(-1)).isEqualTo(openTasks);
+      assertThat(summary.at("/counts/attachments").asInt(-1)).isZero();
+      assertThat(summary.at("/counts/tags").asInt(-1)).isZero();
+      assertThat(summary.path("isFavorite").isBoolean()).isTrue();
+      assertThat(summary.path("isFollowing").isBoolean()).isTrue();
+      assertThat(summary.path("capabilities").size()).isPositive();
    }
 
    private static final ObjectMapper JSON = new ObjectMapper();

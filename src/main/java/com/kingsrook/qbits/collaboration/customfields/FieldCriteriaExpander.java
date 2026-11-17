@@ -87,10 +87,17 @@ public class FieldCriteriaExpander implements VirtualFieldCriteriaExpanderInterf
 
    /*******************************************************************************
     ** Core's search callback has no field argument, so combine searchable EAV text.
+    ** A session that may not query the value table gets no custom field matches:
+    ** core refuses a whole search for one refused sub-query table. An explicit
+    ** custom field criterion is still refused by core.
     *******************************************************************************/
    @Override
    public QQueryFilter expandSearchTerm(QTableMetaData table, String term, com.kingsrook.qqq.backend.core.actions.tables.query.SearchTermKind kind, CriteriaExpansionContext context) throws QException
    {
+      if(!com.kingsrook.qbits.collaboration.security.ParentRecordAccess.sessionMayQuery(CollaborationTables.FIELD_VALUE))
+      {
+         return (null);
+      }
       QQueryFilter result = new QQueryFilter().withBooleanOperator(QQueryFilter.BooleanOperator.OR);
       for(var definition : CollaborationRecords.query(CollaborationTables.FIELD_DEFINITION, new QQueryFilter()
          .withCriteria("tableName", QCriteriaOperator.EQUALS, table.getName()).withCriteria("status", QCriteriaOperator.EQUALS, "ACTIVE")
