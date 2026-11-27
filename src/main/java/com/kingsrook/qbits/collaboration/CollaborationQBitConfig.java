@@ -449,8 +449,9 @@ public class CollaborationQBitConfig implements QBitConfig
    }
 
    /*******************************************************************************
-    ** Get notifier. Null (the default) means: email through qbit-email when it is
-    ** produced in the instance, otherwise no delivery transport.
+    ** Get notifier. Null (the default) means: QAlerts.notify when the instance installs an
+    ** alerts sink, else email through qbit-email when it is produced in the instance,
+    ** otherwise no delivery transport.
     *******************************************************************************/
    public QCodeReference getNotifier()
    {

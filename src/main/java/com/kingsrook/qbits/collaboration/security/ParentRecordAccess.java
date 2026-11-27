@@ -22,7 +22,13 @@
 package com.kingsrook.qbits.collaboration.security;
 
 import java.io.Serializable;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import com.kingsrook.qbits.collaboration.CollaborationQBitConfig;
+import com.kingsrook.qqq.backend.core.actions.collaboration.RecordFeaturePermissions;
+import com.kingsrook.qqq.backend.core.actions.collaboration.RecordReferenceSecurityHelper;
 import com.kingsrook.qqq.backend.core.actions.permissions.PermissionEnforcement;
 import com.kingsrook.qqq.backend.core.actions.permissions.PermissionsHelper;
 import com.kingsrook.qqq.backend.core.actions.permissions.TablePermissionSubType;
@@ -30,13 +36,18 @@ import com.kingsrook.qqq.backend.core.context.QContext;
 import com.kingsrook.qqq.backend.core.exceptions.QException;
 import com.kingsrook.qqq.backend.core.exceptions.QNotFoundException;
 import com.kingsrook.qqq.backend.core.exceptions.QPermissionDeniedException;
+import com.kingsrook.qqq.backend.core.exceptions.QValueException;
 import com.kingsrook.qqq.backend.core.model.actions.tables.get.GetInput;
 import com.kingsrook.qqq.backend.core.model.actions.tables.query.QueryInput;
 import com.kingsrook.qqq.backend.core.model.data.QRecord;
+import com.kingsrook.qqq.backend.core.model.metadata.collaboration.RecordFeature;
 import com.kingsrook.qqq.backend.core.model.metadata.tables.QTableMetaData;
+import com.kingsrook.qqq.backend.core.utils.ValueUtils;
 
 /*******************************************************************************
- ** Thin service boundary over core parent visibility and record capabilities.
+ ** Thin service boundary over the core collaboration contracts: parent visibility
+ ** (RecordReferenceSecurityHelper) and record capabilities (RecordFeaturePermissions).
+ ** It holds no authorization rule of its own beyond excluding collaboration tables.
  *******************************************************************************/
 public final class ParentRecordAccess
 {
@@ -90,15 +101,15 @@ public final class ParentRecordAccess
       try
       {
          var table = QContext.getQInstance().getTable(tableName);
-         Serializable key = com.kingsrook.qqq.backend.core.utils.ValueUtils.getValueAsFieldType(table.getField(table.getPrimaryKeyField()).getType(), recordId);
-         QRecord parent = com.kingsrook.qqq.backend.core.actions.collaboration.RecordReferenceSecurityHelper.visibleParent(tableName, key, QContext.getQBackendTransaction());
+         Serializable key = ValueUtils.getValueAsFieldType(table.getField(table.getPrimaryKeyField()).getType(), recordId);
+         QRecord parent = RecordReferenceSecurityHelper.visibleParent(tableName, key, QContext.getQBackendTransaction());
          if(parent == null)
          {
             throw (new QNotFoundException("Not found"));
          }
          return (parent);
       }
-      catch(com.kingsrook.qqq.backend.core.exceptions.QValueException e)
+      catch(QValueException e)
       {
          throw (new QNotFoundException("Not found"));
       }
@@ -111,14 +122,14 @@ public final class ParentRecordAccess
     *******************************************************************************/
    public static final class ResultSetParents
    {
-      private final java.util.Map<java.util.List<String>, Boolean> visible = new java.util.HashMap<>();
+      private final Map<List<String>, Boolean> visible = new HashMap<>();
 
       /*******************************************************************************
        ** Same outcome as ParentRecordAccess.requireVisibleParent for every row.
        *******************************************************************************/
       public void requireVisible(String tableName, String recordId) throws QException
       {
-         java.util.List<String> parent = java.util.Arrays.asList(tableName, recordId);
+         List<String> parent = Arrays.asList(tableName, recordId);
          Boolean known = visible.get(parent);
          if(known == null)
          {
@@ -146,7 +157,7 @@ public final class ParentRecordAccess
    public static void requireFeature(String tableName, Serializable recordId, String feature) throws QException
    {
       QRecord parent = requireVisibleParent(tableName, recordId);
-      if(!com.kingsrook.qqq.backend.core.actions.collaboration.RecordFeaturePermissions.checkRecordCapability(
+      if(!RecordFeaturePermissions.checkRecordCapability(
          QContext.getQInstance().getTable(tableName), feature(feature), parent, QContext.getQBackendTransaction()))
       {
          throw (new QPermissionDeniedException("Permission denied for " + feature + "."));
@@ -162,15 +173,15 @@ public final class ParentRecordAccess
       {
          throw (new QNotFoundException("Not found"));
       }
-      com.kingsrook.qqq.backend.core.actions.collaboration.RecordFeaturePermissions.requireTableCapability(QContext.getQInstance().getTable(tableName), feature(feature));
+      RecordFeaturePermissions.requireTableCapability(QContext.getQInstance().getTable(tableName), feature(feature));
    }
 
    /*******************************************************************************
     ** Map service operation suffixes to the core enum.
     *******************************************************************************/
-   private static com.kingsrook.qqq.backend.core.model.metadata.collaboration.RecordFeature feature(String suffix)
+   private static RecordFeature feature(String suffix)
    {
-      return (java.util.Arrays.stream(com.kingsrook.qqq.backend.core.model.metadata.collaboration.RecordFeature.values())
+      return (Arrays.stream(RecordFeature.values())
          .filter(value -> suffix.equals(value.getPermissionSuffix())).findFirst().orElseThrow());
    }
 }

@@ -23,7 +23,10 @@ package com.kingsrook.qbits.collaboration.notify;
 
 
 /*******************************************************************************
- ** replace with a QAlerts.notify adapter when QRun-IO/qqq#1125 is released
+ ** Transport for collaboration notifications. The built-in adapters are
+ ** AlertsCollaborationNotifier (core QAlerts.notify, the default when an alerts
+ ** sink is installed) and EmailCollaborationNotifier (qbit-email); a host may
+ ** configure its own with CollaborationQBitConfig.withNotifier.
  *******************************************************************************/
 public interface CollaborationNotifier
 {

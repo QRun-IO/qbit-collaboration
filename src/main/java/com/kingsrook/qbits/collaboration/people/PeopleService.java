@@ -38,6 +38,7 @@ import com.kingsrook.qqq.backend.core.model.actions.tables.query.QFilterCriteria
 import com.kingsrook.qqq.backend.core.model.actions.tables.query.QFilterOrderBy;
 import com.kingsrook.qqq.backend.core.model.actions.tables.query.QQueryFilter;
 import com.kingsrook.qqq.backend.core.model.data.QRecord;
+import com.kingsrook.qqq.backend.core.utils.StringUtils;
 
 /*******************************************************************************
  ** Lazy, service-managed directory. Persisted timestamps make throttling survive
@@ -76,8 +77,7 @@ public class PeopleService
       {
          return;
       }
-      String name = QContext.getQSession().getUser().getFullName();
-      QRecord row = new QRecord().withValue("userId", user).withValue("displayName", name == null || name.isBlank() ? user : name).withValue("lastSeenAt", now);
+      QRecord row = new QRecord().withValue("userId", user).withValue("displayName", ownDisplayName(user)).withValue("lastSeenAt", now);
       if(rows.isEmpty())
       {
          try
@@ -97,6 +97,20 @@ public class PeopleService
       {
          CollaborationRecords.update(CollaborationTables.USER, row.withValue("id", rows.getFirst().getValue("id")));
       }
+   }
+
+   /*******************************************************************************
+    ** The caller's name: the display name from Preferences > Profile, else the
+    ** session user's full name, else the user id.
+    *******************************************************************************/
+   private static String ownDisplayName(String userId)
+   {
+      String name = ProfileDisplayNames.lookup(userId);
+      if(!StringUtils.hasContent(name))
+      {
+         name = QContext.getQSession().getUser().getFullName();
+      }
+      return (StringUtils.hasContent(name) && !name.isBlank() ? name.strip() : userId);
    }
 
    /*******************************************************************************
@@ -155,17 +169,25 @@ public class PeopleService
    }
 
    /*******************************************************************************
-    ** Resolve display names without publishing the raw directory table.
+    ** Resolve a display name without publishing the raw directory table: the
+    ** person's Preferences > Profile name, else the directory name (the session
+    ** user's full name as of their last visit), else the user id.
     *******************************************************************************/
    public String displayName(String userId) throws QException
    {
+      String profileName = ProfileDisplayNames.lookup(userId);
+      if(StringUtils.hasContent(profileName))
+      {
+         return (profileName);
+      }
       List<QRecord> rows = CollaborationRecords.query(CollaborationTables.USER, new QQueryFilter().withCriteria("userId", QCriteriaOperator.EQUALS, userId));
       return (rows.isEmpty() || rows.getFirst().getValueString("displayName") == null ? userId : rows.getFirst().getValueString("displayName"));
    }
 
    /*******************************************************************************
-    ** Resolve many display names with one directory query. Unknown ids map to
-    ** themselves, so a caller always has something readable to show.
+    ** Resolve many display names with one profile query and one directory query.
+    ** Profile names win over directory names. Unknown ids map to themselves, so a
+    ** caller always has something readable to show.
     *******************************************************************************/
    public java.util.Map<String, String> displayNames(java.util.Collection<String> userIds) throws QException
    {
@@ -190,6 +212,7 @@ public class PeopleService
             names.put(row.getValueString("userId"), name);
          }
       }
+      names.putAll(ProfileDisplayNames.lookup(ids));
       ids.forEach(id -> names.putIfAbsent(id, id));
       return (names);
    }
