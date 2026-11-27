@@ -33,7 +33,9 @@ import com.kingsrook.qqq.backend.core.utils.lambdas.UnsafeVoidVoidMethod;
 
 /*******************************************************************************
  ** Notification delivery uses core after-commit callbacks and fresh recipient access.
- ** replace with a QAlerts.notify adapter when QRun-IO/qqq#1125 is released
+ ** The transport is the configured notifier; else QAlerts.notify (core, QRun-IO/qqq#1125)
+ ** when the instance installs an alerts sink; else email through qbit-email when it is
+ ** produced; else none.
  *******************************************************************************/
 public final class Notifications
 {
@@ -127,8 +129,9 @@ public final class Notifications
    }
 
    /*******************************************************************************
-    ** The configured notifier; with none configured, email through qbit-email when
-    ** it is on the classpath and produced in this instance, else no transport.
+    ** The configured notifier; with none configured, QAlerts.notify when an alerts
+    ** sink is installed in this instance, else email through qbit-email when it is
+    ** on the classpath and produced in this instance, else no transport.
     *******************************************************************************/
    private static CollaborationNotifier notifier() throws QException
    {
@@ -136,6 +139,10 @@ public final class Notifications
       if(configured != null)
       {
          return (QCodeLoader.getAdHoc(CollaborationNotifier.class, configured));
+      }
+      if(AlertsCollaborationNotifier.isAvailable(QContext.getQInstance()))
+      {
+         return (new AlertsCollaborationNotifier());
       }
       if(emailAvailable())
       {
