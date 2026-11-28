@@ -247,8 +247,8 @@ class FeatureSettingsDefaultsTest
 
 
    /*******************************************************************************
-    ** The default scenario in plain terms: favorites, recents and timeline are
-    ** the only features on, TAGS carries the mode, everything else is off.
+    ** The default scenario in plain terms: favorites, recents, timeline and tags
+    ** are on by default, TAGS carries the mode, everything else is off.
     *******************************************************************************/
    @Test
    void defaultRowsMirrorTheConfiguredDefaults() throws Exception
@@ -260,7 +260,7 @@ class FeatureSettingsDefaultsTest
          assertThat(row.getValueString("scopeType")).isEqualTo("INSTANCE");
          assertThat(row.getValueString("scopeName")).isEqualTo("instance");
          RecordFeature feature = RecordFeature.valueOf(row.getValueString("feature"));
-         boolean on = List.of(RecordFeature.FAVORITES, RecordFeature.RECENTS, RecordFeature.TIMELINE).contains(feature);
+         boolean on = List.of(RecordFeature.FAVORITES, RecordFeature.RECENTS, RecordFeature.TIMELINE, RecordFeature.TAGS).contains(feature);
          assertThat(row.getValueBoolean("enabled")).as(feature.name()).isEqualTo(on);
          assertThat(row.getValueString("permissionMode")).isEqualTo("EDIT_OR_GRANTED");
          assertThat(row.getValueString("settings")).isEqualTo(feature == RecordFeature.TAGS ? "{\"mode\":\"FREE\"}" : null);

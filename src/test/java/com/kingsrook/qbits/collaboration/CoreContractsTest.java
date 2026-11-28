@@ -69,7 +69,8 @@ class CoreContractsTest extends PersonalServiceFixture
       instance.getSupplementalMetaData().remove(RecordFeaturesMetaData.NAME);
       configured.applyFeatures(instance);
       assertThat(RecordFeaturesMetaData.of(instance).getEnabled()).containsEntry(RecordFeature.FAVORITES, true)
-         .containsEntry(RecordFeature.RECENTS, true).containsEntry(RecordFeature.TIMELINE, true).containsEntry(RecordFeature.COMMENTS, false);
+         .containsEntry(RecordFeature.RECENTS, true).containsEntry(RecordFeature.TIMELINE, true).containsEntry(RecordFeature.TAGS, true)
+         .containsEntry(RecordFeature.COMMENTS, false);
       RuntimeMetaDataOverlay.refresh(instance);
       assertThat(RecordFeaturesResolver.resolve(instance, instance.getTable("document")).enabledFeatures()).containsExactly(RecordFeature.TAGS);
    }
