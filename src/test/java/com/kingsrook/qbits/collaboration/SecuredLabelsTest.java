@@ -31,7 +31,7 @@ import com.kingsrook.qbits.collaboration.notify.CollaborationNotifier;
 import com.kingsrook.qbits.collaboration.notify.RecordingNotifier;
 import com.kingsrook.qbits.collaboration.recents.RecentsService;
 import com.kingsrook.qbits.collaboration.sharing.SharingService;
-import com.kingsrook.qqq.backend.core.actions.collaboration.UserSessionProviderInterface;
+import com.kingsrook.qqq.backend.core.actions.records.references.UserSessionProviderInterface;
 import com.kingsrook.qqq.backend.core.context.QContext;
 import com.kingsrook.qqq.backend.core.model.metadata.code.QCodeReference;
 import com.kingsrook.qqq.backend.core.model.metadata.security.FieldSecurityLock;

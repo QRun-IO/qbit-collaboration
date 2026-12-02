@@ -109,7 +109,7 @@ public class AccessRequestService
       var metadata = QContext.getQInstance().getTable(table);
       if(metadata != null)
       {
-         Object permission = com.kingsrook.qqq.backend.core.actions.collaboration.RecordFeaturesResolver.resolve(QContext.getQInstance(), metadata)
+         Object permission = com.kingsrook.qqq.backend.core.actions.records.features.RecordFeaturesResolver.resolve(QContext.getQInstance(), metadata)
             .getFeatures().get(com.kingsrook.qqq.backend.core.model.metadata.collaboration.RecordFeature.SHARING).getSettings().get("accessApproverPermission");
          if(permission != null && !permission.toString().isBlank())
          {
