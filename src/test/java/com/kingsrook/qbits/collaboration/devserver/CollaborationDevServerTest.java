@@ -41,7 +41,7 @@ import com.kingsrook.qbits.collaboration.recents.RecentsService;
 import com.kingsrook.qbits.collaboration.sharing.SharingService;
 import com.kingsrook.qbits.collaboration.tags.TagsService;
 import com.kingsrook.qbits.collaboration.timeline.TimelineService;
-import com.kingsrook.qqq.backend.core.actions.collaboration.RecordFeaturesResolver;
+import com.kingsrook.qqq.backend.core.actions.records.features.RecordFeaturesResolver;
 import com.kingsrook.qqq.backend.core.actions.tables.QueryAction;
 import com.kingsrook.qqq.backend.core.context.QContext;
 import com.kingsrook.qqq.backend.core.instances.QInstanceValidator;

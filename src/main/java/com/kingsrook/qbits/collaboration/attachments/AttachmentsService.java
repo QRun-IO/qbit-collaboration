@@ -824,7 +824,7 @@ public class AttachmentsService
       {
          throw (new QException("Retained upload registration must complete before archival reference transfer."));
       }
-      QRecord target = com.kingsrook.qqq.backend.core.actions.collaboration.RecordReferenceSecurityHelper.visibleParent(tableName, recordId, transaction);
+      QRecord target = com.kingsrook.qqq.backend.core.actions.records.references.RecordReferenceSecurityHelper.visibleParent(tableName, recordId, transaction);
       if(target == null)
       {
          throw (new QNotFoundException("Not found"));
@@ -832,7 +832,7 @@ public class AttachmentsService
       String canonical = target.getValueString(QContext.getQInstance().getTable(tableName).getPrimaryKeyField());
       lifecycle.beforeReferenceTransfer(new QRecord(row), tableName, canonical, transaction);
       QRecord change = new QRecord().withValue("id", row.getValue("id")).withValue("tableName", tableName).withValue("recordId", canonical);
-      com.kingsrook.qqq.backend.core.actions.collaboration.RecordReferenceSecurityHelper.copyMirroredLocks(
+      com.kingsrook.qqq.backend.core.actions.records.references.RecordReferenceSecurityHelper.copyMirroredLocks(
          QContext.getQInstance().getTable(tableName), target, QContext.getQInstance().getTable(CollaborationTables.ATTACHMENT), change);
       UpdateInput input = new UpdateInput(CollaborationTables.ATTACHMENT).withTransaction(transaction)
          .withRecords(List.of(change));

@@ -69,7 +69,7 @@ public class AssignmentService
          throw (new com.kingsrook.qqq.backend.core.exceptions.QBadRequestException("Supply ownerUserId or assigneeUserId; omitted roles remain unchanged."));
       }
       var instance = com.kingsrook.qqq.backend.core.context.QContext.getQInstance();
-      var ownership = com.kingsrook.qqq.backend.core.actions.collaboration.RecordFeaturesResolver.resolve(instance, instance.getTable(table)).getOwnership();
+      var ownership = com.kingsrook.qqq.backend.core.actions.records.features.RecordFeaturesResolver.resolve(instance, instance.getTable(table)).getOwnership();
       if(ownership != null && ((roles.contains("ownerUserId") && ownership.getOwnerFieldName() != null)
          || (roles.contains("assigneeUserId") && ownership.getAssigneeFieldName() != null)))
       {

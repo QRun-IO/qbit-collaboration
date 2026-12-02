@@ -42,7 +42,7 @@ public class CollaborationQBitConfig implements QBitConfig
    public static final String TABLE_NAME_PREFIX = "collaboration_";
    public static final String PERMISSION_BASE_NAME = "collaboration";
 
-   private List<RecordFeature> defaultFeatures = List.of(RecordFeature.FAVORITES, RecordFeature.RECENTS, RecordFeature.TIMELINE);
+   private List<RecordFeature> defaultFeatures = List.of(RecordFeature.FAVORITES, RecordFeature.RECENTS, RecordFeature.TIMELINE, RecordFeature.TAGS);
    private Map<String, List<RecordFeature>> tableFeatures = new LinkedHashMap<>();
    private List<String> mirroredSecurityKeyTypes = List.of();
 
@@ -449,8 +449,9 @@ public class CollaborationQBitConfig implements QBitConfig
    }
 
    /*******************************************************************************
-    ** Get notifier. Null (the default) means: email through qbit-email when it is
-    ** produced in the instance, otherwise no delivery transport.
+    ** Get notifier. Null (the default) means: QAlerts.notify when the instance installs an
+    ** alerts sink, else email through qbit-email when it is produced in the instance,
+    ** otherwise no delivery transport.
     *******************************************************************************/
    public QCodeReference getNotifier()
    {

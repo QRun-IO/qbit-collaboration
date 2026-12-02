@@ -25,7 +25,7 @@ import java.io.Serializable;
 import java.util.List;
 import com.kingsrook.qbits.collaboration.attachments.AttachmentCleanup;
 import com.kingsrook.qbits.collaboration.model.CollaborationTables;
-import com.kingsrook.qqq.backend.core.actions.collaboration.RecordReferenceCleanupInterface;
+import com.kingsrook.qqq.backend.core.actions.records.references.RecordReferenceCleanupInterface;
 import com.kingsrook.qqq.backend.core.exceptions.QException;
 import com.kingsrook.qqq.backend.core.model.actions.tables.query.QCriteriaOperator;
 import com.kingsrook.qqq.backend.core.model.actions.tables.query.QQueryFilter;

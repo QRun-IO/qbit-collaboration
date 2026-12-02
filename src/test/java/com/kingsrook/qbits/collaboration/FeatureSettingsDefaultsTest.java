@@ -30,9 +30,9 @@ import java.util.function.Consumer;
 import com.kingsrook.qbits.collaboration.app.CollaborationSetupStatus;
 import com.kingsrook.qbits.collaboration.model.CollaborationTables;
 import com.kingsrook.qbits.collaboration.permissions.CollaborationPermissions;
-import com.kingsrook.qqq.backend.core.actions.collaboration.RecordFeaturesResolver;
 import com.kingsrook.qqq.backend.core.actions.collaboration.RuntimeMetaDataOverlay;
 import com.kingsrook.qqq.backend.core.actions.processes.RunProcessAction;
+import com.kingsrook.qqq.backend.core.actions.records.features.RecordFeaturesResolver;
 import com.kingsrook.qqq.backend.core.actions.tables.QueryAction;
 import com.kingsrook.qqq.backend.core.actions.tables.UpdateAction;
 import com.kingsrook.qqq.backend.core.context.QContext;
@@ -247,8 +247,8 @@ class FeatureSettingsDefaultsTest
 
 
    /*******************************************************************************
-    ** The default scenario in plain terms: favorites, recents and timeline are
-    ** the only features on, TAGS carries the mode, everything else is off.
+    ** The default scenario in plain terms: favorites, recents, timeline and tags
+    ** are on by default, TAGS carries the mode, everything else is off.
     *******************************************************************************/
    @Test
    void defaultRowsMirrorTheConfiguredDefaults() throws Exception
@@ -260,7 +260,7 @@ class FeatureSettingsDefaultsTest
          assertThat(row.getValueString("scopeType")).isEqualTo("INSTANCE");
          assertThat(row.getValueString("scopeName")).isEqualTo("instance");
          RecordFeature feature = RecordFeature.valueOf(row.getValueString("feature"));
-         boolean on = List.of(RecordFeature.FAVORITES, RecordFeature.RECENTS, RecordFeature.TIMELINE).contains(feature);
+         boolean on = List.of(RecordFeature.FAVORITES, RecordFeature.RECENTS, RecordFeature.TIMELINE, RecordFeature.TAGS).contains(feature);
          assertThat(row.getValueBoolean("enabled")).as(feature.name()).isEqualTo(on);
          assertThat(row.getValueString("permissionMode")).isEqualTo("EDIT_OR_GRANTED");
          assertThat(row.getValueString("settings")).isEqualTo(feature == RecordFeature.TAGS ? "{\"mode\":\"FREE\"}" : null);

@@ -113,7 +113,7 @@ class OptionalRedisConsumerTest
    /***************************************************************************
     ** Host session lookup makes the notification eligible for actual delivery.
     ***************************************************************************/
-   public static class RecipientSessions implements com.kingsrook.qqq.backend.core.actions.collaboration.UserSessionProviderInterface
+   public static class RecipientSessions implements com.kingsrook.qqq.backend.core.actions.records.references.UserSessionProviderInterface
    {
       /************************************************************************
        ** Fixture recipient has access to the parent record in tenant a.

@@ -101,7 +101,7 @@ public class TagsService
     *******************************************************************************/
    public String mode(String table) throws QException
    {
-      Object setting = com.kingsrook.qqq.backend.core.actions.collaboration.RecordFeaturesResolver.resolve(QContext.getQInstance(), QContext.getQInstance().getTable(table))
+      Object setting = com.kingsrook.qqq.backend.core.actions.records.features.RecordFeaturesResolver.resolve(QContext.getQInstance(), QContext.getQInstance().getTable(table))
          .getFeatures().get(com.kingsrook.qqq.backend.core.model.metadata.collaboration.RecordFeature.TAGS).getSettings().get("mode");
       String mode = setting == null ? CollaborationRecords.config().getDefaultTagMode() : setting.toString();
       if(!List.of("FREE", "APPROVED_ONLY").contains(mode))

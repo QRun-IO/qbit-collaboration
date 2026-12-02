@@ -312,7 +312,7 @@ class RedisPresenceServiceTest extends PersonalServiceFixture
             var unavailable = com.kingsrook.qbits.collaboration.app.CollaborationHome.presence();
             assertThat(unavailable.getRows()).isEmpty();
             assertThat(unavailable.getNoRowsFoundHTML()).isEqualTo(com.kingsrook.qbits.collaboration.app.CollaborationHome.PRESENCE_UNAVAILABLE);
-            var summary = com.kingsrook.qqq.backend.core.actions.collaboration.RecordFeatureSummaryHelper.summarize(instance.getTable("document"),
+            var summary = com.kingsrook.qqq.backend.core.actions.records.features.RecordFeatureSummaryHelper.summarize(instance.getTable("document"),
                com.kingsrook.qbits.collaboration.security.ParentRecordAccess.requireVisibleParent("document", 1));
             assertThat(summary.getPresence()).isNull();
             assertThat(summary.getExtensions().get(CollaborationSummaryProvider.PRESENCE_EXTENSION))
