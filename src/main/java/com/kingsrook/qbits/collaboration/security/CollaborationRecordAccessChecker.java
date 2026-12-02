@@ -40,7 +40,7 @@ import com.kingsrook.qqq.backend.core.model.session.QSession;
 /*******************************************************************************
  ** Core other-user access checker. Unknown is never a grant.
  *******************************************************************************/
-public class CollaborationRecordAccessChecker implements com.kingsrook.qqq.backend.core.actions.collaboration.RecordAccessCheckerInterface
+public class CollaborationRecordAccessChecker implements com.kingsrook.qqq.backend.core.actions.records.references.RecordAccessCheckerInterface
 {
    /*******************************************************************************
     ** Core reference-based access contract.
@@ -61,7 +61,7 @@ public class CollaborationRecordAccessChecker implements com.kingsrook.qqq.backe
       {
          return (Optional.empty());
       }
-      com.kingsrook.qqq.backend.core.actions.collaboration.UserSessionProviderInterface supplier = QCodeLoader.getAdHoc(com.kingsrook.qqq.backend.core.actions.collaboration.UserSessionProviderInterface.class, config.getUserSessionProvider());
+      com.kingsrook.qqq.backend.core.actions.records.references.UserSessionProviderInterface supplier = QCodeLoader.getAdHoc(com.kingsrook.qqq.backend.core.actions.records.references.UserSessionProviderInterface.class, config.getUserSessionProvider());
       Optional<QSession> session = supplier.sessionForUser(userId);
       if(session.isEmpty())
       {
@@ -99,7 +99,7 @@ public class CollaborationRecordAccessChecker implements com.kingsrook.qqq.backe
       {
          return (Optional.empty());
       }
-      Optional<QSession> session = QCodeLoader.getAdHoc(com.kingsrook.qqq.backend.core.actions.collaboration.UserSessionProviderInterface.class, config.getUserSessionProvider()).sessionForUser(userId);
+      Optional<QSession> session = QCodeLoader.getAdHoc(com.kingsrook.qqq.backend.core.actions.records.references.UserSessionProviderInterface.class, config.getUserSessionProvider()).sessionForUser(userId);
       if(session.isEmpty() || session.get().getUser() == null || !userId.equals(session.get().getUser().getIdReference()))
       {
          return (Optional.empty());

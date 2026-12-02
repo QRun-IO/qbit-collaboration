@@ -26,17 +26,14 @@
       <maven.compiler.target>21</maven.compiler.target>
       <jacoco.version>0.8.15</jacoco.version>
       <!-- qbit-email from Maven Central -->
-      <qbit-email.version>0.1.0-RC.11</qbit-email.version>
-      <!-- Core RC.22 (QBitMetaDataProducer, VirtualFieldValueProviderInterface, QServiceUnavailableException); BLOCKED until it resolves from Central/the registry in CI. -->
-      <qqq.version>4.1.0-RC.26</qqq.version>
-      <!-- qbit-redis first release candidate of release/0.1 (producer run 5119 did not publish it yet): BLOCKED, verify the published artifact before pushing. -->
-      <qbit-redis.version>0.2.0-RC.1</qbit-redis.version>
+      <qbit-email.version>0.2.0-RC.3</qbit-email.version>
+      <qbit-redis.version>0.2.0-RC.2</qbit-redis.version>
    </properties>
 
    <parent>
       <groupId>com.kingsrook</groupId>
       <artifactId>qbit-build-parent</artifactId>
-      <version>2.2.1</version>
+      <version>2.3.0-RC.1</version>
    </parent>
 
    <groupId>com.kingsrook.qbits</groupId>
@@ -101,7 +98,7 @@
       <dependency>
          <groupId>com.kingsrook.qbits</groupId>
          <artifactId>qbit-object-storage</artifactId>
-         <version>0.1.0-RC.10</version>
+         <version>0.1.0-RC.12</version>
       </dependency>
       <dependency>
          <groupId>com.kingsrook.qqq</groupId>
