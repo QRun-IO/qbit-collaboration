@@ -1,6 +1,6 @@
 # QBit Collaboration
 
-> **Version 1.0.** Published to the KOF22 Gitea Maven registry (`com.kingsrook.qbits`). Requires QQQ Core `4.1.0-RC.22` or later. See [current status](docs/QBIT-RELEASE-STATUS.md).
+> **Local candidate 1.2.0-RC.7** uses QQQ Core `4.3.0-RC.1` through `qbit-build-parent:3.0.0-RC.1`. The Gitea workflow verifies without publishing. See the [previous release status](docs/QBIT-RELEASE-STATUS.md).
 
 
 Record collaboration for QQQ: attachments, tags, custom fields, comments with mentions, presence, sharing, favorites, follow, timeline and tasks. **Implemented now:** feature settings and people tables, favorites and recents services (phase b), per-user security, daily recents retention, phase-c attachments (upload/list/download/rename/delete, previews and parent cleanup), and the Collaboration app home with real session-scoped counts. Phase e adds comments/mentions, follow actions and digests, the audit/activity timeline, and automatic people-directory updates. Phase d adds tags, vocabulary policies, management and bulk actions, and core-integrated tag filtering/search. Phases h/i add sharing/access requests, tasks/reminders, assignments and My work services. Phases f/g add the custom-field designer and ephemeral replicated presence. Runtime overrides and TAGS mode settings resolve through core.
@@ -31,10 +31,10 @@ Comment parents list the selected thread's root and replies. Feature-setting sco
 ## Requirements
 
 - Java 21.
-- QQQ `4.1.0-SNAPSHOT` built from the compatible Core integration branch; see [Core dependency setup](docs/CORE-DEPENDENCY.md). Middleware Javalin is a compile dependency. Public RC.21 lacks the required rollback API.
+- Make Core, `qbit-email:0.2.0-RC.5` and `qbit-redis:0.3.0-RC.1` available to Maven. Middleware Javalin is a compile dependency. See the [rollback callback requirements](docs/CORE-DEPENDENCY.md).
 - A configured QQQ backend supporting query, get, insert, update, delete, count and aggregate actions. PostgreSQL 15+ is the intended persistent store (the generated personal-target indexes use `NULLS NOT DISTINCT`); tests use memory, H2 and disposable PostgreSQL/MySQL containers.
-- Attachments require `qbit-object-storage:0.1.0-RC.2` (a pinned dependency), installed with a PRIVATE bucket alias matching `attachmentsBucketName`. Configure its connection and credentials in the host; this qbit does not provision buckets.
-- Core feature resolution, permissions, reference security, summaries, query expansion and realtime use the same matching Core snapshot.
+- Attachments require `qbit-object-storage:0.2.0-RC.2` (a pinned dependency), installed with a PRIVATE bucket alias matching `attachmentsBucketName`. Configure its connection and credentials in the host; this qbit does not provision buckets.
+- Core feature resolution, permissions, reference security, summaries, query expansion and realtime use the same Core version.
 
 ## Followers and secured data
 
@@ -57,7 +57,7 @@ Comment bodies remain user content; realtime field-name filtering is handled by 
 ## Demo server
 
 `CollaborationDevServer` is a disposable, memory-backed Sales CRM for trying the
-Next dashboard and taking screenshots. It needs Java 21 and the matching Core integration snapshot. No database, Docker or MinIO is needed. It binds
+Next dashboard and taking screenshots. It needs Java 21 and the matching Core candidate. No database, Docker or MinIO is needed. It binds
 to `127.0.0.1`; stopping the JVM discards edits and uploaded attachments.
 
 Build the Next static export in `qqq-frontend-next`:
@@ -134,7 +134,7 @@ Add the dependency (the snapshot must first be published by CI, or installed loc
 <dependency>
    <groupId>com.kingsrook.qbits</groupId>
    <artifactId>qbit-collaboration</artifactId>
-   <version>0.1.0-SNAPSHOT</version>
+   <version>1.2.0-RC.7</version>
 </dependency>
 ```
 
@@ -766,3 +766,12 @@ The initial overlay refresh starts the registry on every pod, including those wi
 viewers. Endpoints also initialize it lazily. At shutdown call `PresenceRegistry.close(instance)`
 before `RealtimeBus.close(instance)`. The admin-only **Who's here** home card shows user and
 connection counts per table, and core record-feature summaries include the presence snapshot.
+
+## Build, install and use the QQQ 4.3 candidate
+
+Use Java 21. Make sure Maven can resolve QQQ 4.3.0-RC.1, qbit-build-parent 3.0.0-RC.1 and any required sibling QBits.
+Run `bash ./mvnw -B install` from the repository root to test and install the candidate locally.
+Add `com.kingsrook.qbits:qbit-collaboration:1.2.0-RC.7` to a test application. The entry point is `com.kingsrook.qbits.collaboration.CollaborationQBitProducer`.
+
+The release target is the Product tier of KofTwentyTwo standards 1.2.1. Certification is pending.
+See [contribution guidelines](CONTRIBUTING.md) and [security reporting and support](SECURITY.md).

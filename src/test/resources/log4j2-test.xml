@@ -4,8 +4,13 @@
       <Console name="Console" target="SYSTEM_ERR">
          <PatternLayout pattern="%level %logger{1}: %msg%n"/>
       </Console>
+      <Console name="FixtureReport" target="SYSTEM_OUT">
+         <PatternLayout pattern="%msg%n"/>
+      </Console>
    </Appenders>
    <Loggers>
+      <!-- Preserve the exact lines consumed by the fixture and measurement scripts. -->
+      <Logger name="fixture.report" level="INFO" additivity="false"><AppenderRef ref="FixtureReport"/></Logger>
       <Root level="WARN"><AppenderRef ref="Console"/></Root>
    </Loggers>
 </Configuration>

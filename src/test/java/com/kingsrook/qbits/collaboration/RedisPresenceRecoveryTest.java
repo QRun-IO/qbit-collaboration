@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -25,10 +30,10 @@ package com.kingsrook.qbits.collaboration;
 import java.time.Duration;
 import com.kingsrook.qbits.collaboration.presence.PresenceLeaseExpiredException;
 import com.kingsrook.qbits.collaboration.presence.PresenceRecoveringException;
-import com.kingsrook.qbits.collaboration.presence.RedisPresenceStore;
+import com.kingsrook.qbits.collaboration.presence.PresenceScopeProvider;
 import com.kingsrook.qbits.collaboration.presence.RedisPresenceAudience;
 import com.kingsrook.qbits.collaboration.presence.RedisPresenceConfig;
-import com.kingsrook.qbits.collaboration.presence.PresenceScopeProvider;
+import com.kingsrook.qbits.collaboration.presence.RedisPresenceStore;
 import com.kingsrook.qbits.redis.RedisConnection;
 import com.kingsrook.qbits.redis.api.RedisNamespace;
 import com.kingsrook.qqq.backend.core.model.metadata.code.QCodeReference;

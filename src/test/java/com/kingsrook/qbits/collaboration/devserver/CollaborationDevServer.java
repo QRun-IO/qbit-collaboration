@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -22,6 +27,7 @@
 package com.kingsrook.qbits.collaboration.devserver;
 
 
+import javax.imageio.ImageIO;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
@@ -44,7 +50,6 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import javax.imageio.ImageIO;
 import com.kingsrook.qbits.collaboration.CollaborationQBitConfig;
 import com.kingsrook.qbits.collaboration.CollaborationQBitProducer;
 import com.kingsrook.qbits.collaboration.assignment.AssignmentService;
@@ -108,6 +113,8 @@ import com.kingsrook.qqq.backend.core.modules.backend.implementations.memory.Mem
 import com.kingsrook.qqq.backend.core.realtime.RealtimeBus;
 import com.kingsrook.qqq.middleware.javalin.QApplicationJavalinServer;
 import io.javalin.config.JavalinConfig;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 
 /*******************************************************************************
@@ -122,6 +129,9 @@ import io.javalin.config.JavalinConfig;
  *******************************************************************************/
 public class CollaborationDevServer extends AbstractQQQApplication
 {
+   private static final Logger REPORT = LogManager.getLogger("fixture.report");
+
+
    private final QInstance instance;
    static final List<String> USERS = fixtureUsers();
    static final String USER_COOKIE = "collab_dev_user";
@@ -192,9 +202,9 @@ public class CollaborationDevServer extends AbstractQQQApplication
          PresenceRegistry.close(instance);
          RealtimeBus.close(instance);
       }));
-      System.out.println("COLLABORATION DEV SERVER READY http://localhost:" + port + "/?createMockSession=true");
-      System.out.println("Person: http://localhost:" + port + "/app/person/1  Order: http://localhost:" + port + "/app/sales_order/1");
-      System.out.println("Users (-Dcollab.dev.user): alice (Sales), bob (people read/comment), admin (all + collaboration.admin). Current: " + user);
+      REPORT.info("COLLABORATION DEV SERVER READY http://localhost:" + port + "/?createMockSession=true");
+      REPORT.info("Person: http://localhost:" + port + "/app/person/1  Order: http://localhost:" + port + "/app/sales_order/1");
+      REPORT.info("Users (-Dcollab.dev.user): alice (Sales), bob (people read/comment), admin (all + collaboration.admin). Current: " + user);
       Thread.currentThread().join();
    }
 

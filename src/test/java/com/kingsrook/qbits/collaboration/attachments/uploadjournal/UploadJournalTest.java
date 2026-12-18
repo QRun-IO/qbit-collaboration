@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -293,7 +298,7 @@ public class UploadJournalTest
    void rejectsUnpairedSurrogatesBeforeManifestHashing()
    {
       UploadCandidate valid = candidate("unicode");
-      for(String malformed : List.of("\uD800", "\uDC00", "x\uD800y"))
+      for(String malformed : List.of(String.valueOf(Character.MIN_HIGH_SURROGATE), String.valueOf(Character.MIN_LOW_SURROGATE), "x" + Character.MIN_HIGH_SURROGATE + "y"))
       {
          assertThatThrownBy(() -> new UploadCandidate(valid.tableName(), valid.recordId(), valid.actorId(), malformed,
             valid.contentType(), valid.description(), valid.sizeBytes(), valid.sha256(), valid.bucketName(), valid.storageKey(), true, null, null))

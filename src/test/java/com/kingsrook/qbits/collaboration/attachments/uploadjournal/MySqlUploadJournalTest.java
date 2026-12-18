@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -64,6 +69,8 @@ import com.kingsrook.qqq.backend.module.rdbms.model.metadata.RDBMSBackendMetaDat
 import com.kingsrook.qqq.backend.module.rdbms.model.metadata.RDBMSTableBackendDetails;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.core.config.Configurator;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -88,6 +95,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @EnabledIfSystemProperty(named = "mysqlJournalTests", matches = "true")
 class MySqlUploadJournalTest
 {
+   private static final Logger REPORT = LogManager.getLogger("fixture.report");
+
+
    private static final String IMAGE = "mysql@sha256:a0225d1ea6631c8bc2385dc4c2faba17bbf1834ecf369e1659a9a382bd8d5dd7";
    private static final Instant START = Instant.parse("2026-10-30T12:00:00.123Z");
    private static MySQLContainer mysql;
@@ -122,7 +132,7 @@ class MySqlUploadJournalTest
       {
          var inspection = mysql.getDockerClient().inspectContainerCmd(mysql.getContainerId()).exec();
          var state = inspection.getState();
-         System.out.println("MYSQL_FIXTURE_HEALTH running=" + state.getRunning() + " oomKilled=" + state.getOOMKilled()
+         REPORT.info("MYSQL_FIXTURE_HEALTH running=" + state.getRunning() + " oomKilled=" + state.getOOMKilled()
             + " exitCode=" + state.getExitCodeLong() + " restarts=" + inspection.getRestartCount());
       }
       catch(Exception unavailable)
@@ -136,27 +146,27 @@ class MySqlUploadJournalTest
          statement.setQueryTimeout(1);
          try(ResultSet result = statement.executeQuery("SELECT 1"))
          {
-            System.out.println("MYSQL_FIXTURE_SELECT_ONE success=" + (result.next() && result.getInt(1) == 1));
+            REPORT.info("MYSQL_FIXTURE_SELECT_ONE success=" + (result.next() && result.getInt(1) == 1));
          }
          try(ResultSet result = statement.executeQuery("SELECT COUNT(*), SUM(COMMAND = 'Sleep') FROM information_schema.PROCESSLIST"))
          {
             if(result.next())
             {
-               System.out.println("MYSQL_FIXTURE_CONNECTIONS total=" + result.getLong(1) + " sleeping=" + result.getLong(2));
+               REPORT.info("MYSQL_FIXTURE_CONNECTIONS total=" + result.getLong(1) + " sleeping=" + result.getLong(2));
             }
          }
          try(ResultSet result = statement.executeQuery("SELECT COUNT(*), SUM(TRX_STATE = 'LOCK WAIT') FROM information_schema.INNODB_TRX"))
          {
             if(result.next())
             {
-               System.out.println("MYSQL_FIXTURE_TRANSACTIONS total=" + result.getLong(1) + " lockWaiting=" + result.getLong(2));
+               REPORT.info("MYSQL_FIXTURE_TRANSACTIONS total=" + result.getLong(1) + " lockWaiting=" + result.getLong(2));
             }
          }
          try(ResultSet result = statement.executeQuery("SELECT COUNT(*), SUM(LOCK_STATUS = 'PENDING') FROM performance_schema.metadata_locks"))
          {
             if(result.next())
             {
-               System.out.println("MYSQL_FIXTURE_METADATA_LOCKS total=" + result.getLong(1) + " pending=" + result.getLong(2));
+               REPORT.info("MYSQL_FIXTURE_METADATA_LOCKS total=" + result.getLong(1) + " pending=" + result.getLong(2));
             }
          }
       }
@@ -180,7 +190,7 @@ class MySqlUploadJournalTest
             String state = sql.getSQLState();
             detail = " state=" + (state != null && state.matches("[A-Z0-9]{5}") ? state : "unknown") + " code=" + sql.getErrorCode();
          }
-         System.out.println("MYSQL_FIXTURE_FAILURE class=" + failure.getClass().getName() + detail);
+         REPORT.info("MYSQL_FIXTURE_FAILURE class=" + failure.getClass().getName() + detail);
       }
    }
 
@@ -470,12 +480,12 @@ class MySqlUploadJournalTest
             long started = System.nanoTime();
             assertThatThrownBy(() -> journal.reserve(id, Duration.ofSeconds(5))).isInstanceOf(UploadJournalException.class)
                .extracting(e -> ((UploadJournalException) e).getReason()).isEqualTo(Reason.BUSY);
-            System.out.println("MYSQL_FIXTURE_PHASE reserveBusyMillis=" + TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+            REPORT.info("MYSQL_FIXTURE_PHASE reserveBusyMillis=" + TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
          }
-         System.out.println("MYSQL_FIXTURE_PHASE beforeIndependentRollback");
+         REPORT.info("MYSQL_FIXTURE_PHASE beforeIndependentRollback");
          diagnoseFailure(null);
          connection.rollback();
-         System.out.println("MYSQL_FIXTURE_PHASE afterIndependentRollback");
+         REPORT.info("MYSQL_FIXTURE_PHASE afterIndependentRollback");
       }
       assertThat(journal.find(id).orElseThrow().fence()).isZero();
       assertThat(journal.reserve(id, Duration.ofSeconds(5)).fence()).isEqualTo(1L);

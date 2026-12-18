@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -53,6 +58,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *******************************************************************************/
 public class UploadJournalVisibilityTest extends PersonalServiceFixture
 {
+   /*******************************************************************************
+    ** Require the original actor and current access to the parent record.
+    *******************************************************************************/
    @Test
    void journalRequiresOriginalActorAndCurrentParentVisibility() throws Exception
    {
@@ -67,6 +75,9 @@ public class UploadJournalVisibilityTest extends PersonalServiceFixture
       assertThat(new QueryAction().execute(new QueryInput(UploadJournalTable.NAME)).getRecords()).isEmpty();
    }
 
+   /*******************************************************************************
+    ** Exclude private storage columns from filters and projections.
+    *******************************************************************************/
    @Test
    void privatePhysicalColumnsCannotBeProbedOrProjected() throws Exception
    {
@@ -84,6 +95,9 @@ public class UploadJournalVisibilityTest extends PersonalServiceFixture
       assertThatThrownBy(() -> new CountAction().execute(new CountInput(UploadJournalTable.NAME))).isInstanceOf(QPermissionDeniedException.class);
    }
 
+   /*******************************************************************************
+    ** Require one visible upload and confirmation before recovery.
+    *******************************************************************************/
    @Test
    void recoveryProcessRequiresOneVisibleSelectionAndExplicitConfirmation() throws Exception
    {
@@ -101,6 +115,9 @@ public class UploadJournalVisibilityTest extends PersonalServiceFixture
          .hasMessageContaining("Confirm");
    }
 
+   /*******************************************************************************
+    ** Bind recovery links to the current actor and canonical source.
+    *******************************************************************************/
    @Test
    void recoveryNavigationUsesCurrentActorAndCanonicalSourcePins() throws Exception
    {

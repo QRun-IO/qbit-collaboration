@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -30,6 +35,8 @@ import com.kingsrook.qbits.collaboration.presence.RedisPresenceStore;
 import com.kingsrook.qbits.redis.RedisConnection;
 import com.kingsrook.qbits.redis.api.RedisNamespace;
 import com.kingsrook.qqq.backend.core.utils.JsonUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.testcontainers.containers.GenericContainer;
 import redis.clients.jedis.DefaultJedisClientConfig;
 import redis.clients.jedis.HostAndPort;
@@ -39,6 +46,9 @@ import redis.clients.jedis.HostAndPort;
  *******************************************************************************/
 public class RedisPresenceRecoveryCostProbe
 {
+   private static final Logger REPORT = LogManager.getLogger("fixture.report");
+
+
    /***************************************************************************
     ** Compare issued-lease renewal cost during real recovery and after readiness.
     ***************************************************************************/
@@ -100,7 +110,7 @@ public class RedisPresenceRecoveryCostProbe
             result.put("recoveryRenewMillis", cold);
             result.put("readyRenewMillis", sample(store, leases, sequences));
             result.put("scope", "One JVM, one connection, loopback Redis, no TLS/HTTP; diagnostic only");
-            System.out.println(JsonUtils.toJson(result));
+            REPORT.info(JsonUtils.toJson(result));
          }
       }
    }

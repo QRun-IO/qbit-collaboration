@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -24,18 +29,20 @@ package com.kingsrook.qbits.collaboration;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
-import java.util.Arrays;
-import java.util.Locale;
 import java.sql.DriverManager;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import com.kingsrook.qbits.collaboration.mywork.MyWorkService;
 import com.kingsrook.qqq.backend.core.context.QContext;
-import com.kingsrook.qqq.backend.module.postgres.model.metadata.PostgreSQLBackendMetaData;
-import com.kingsrook.qqq.backend.module.rdbms.jdbc.ConnectionManager;
-import com.kingsrook.qqq.backend.module.rdbms.jdbc.C3P0PooledConnectionProvider;
-import com.kingsrook.qqq.backend.module.rdbms.model.metadata.ConnectionPoolSettings;
 import com.kingsrook.qqq.backend.core.model.metadata.code.QCodeReference;
+import com.kingsrook.qqq.backend.module.postgres.model.metadata.PostgreSQLBackendMetaData;
+import com.kingsrook.qqq.backend.module.rdbms.jdbc.C3P0PooledConnectionProvider;
+import com.kingsrook.qqq.backend.module.rdbms.jdbc.ConnectionManager;
+import com.kingsrook.qqq.backend.module.rdbms.model.metadata.ConnectionPoolSettings;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +56,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  *******************************************************************************/
 class MyWorkPostgresTest extends PersonalServiceFixture
 {
+   private static final Logger REPORT = LogManager.getLogger("fixture.report");
+
+
    private static GenericContainer<?> postgres;
 
    /*******************************************************************************
@@ -126,7 +136,7 @@ class MyWorkPostgresTest extends PersonalServiceFixture
       assertThat(summary.tasks()).extracting(row -> row.getValueInteger("id"))
          .containsExactly(600, 598, 596, 594, 592, 590, 588, 586, 584, 582);
       try(Connection connection = connect(); var sql = connection.createStatement();
-         var rows = sql.executeQuery("SELECT query, calls FROM pg_stat_statements WHERE query ILIKE 'SELECT%'") )
+         var rows = sql.executeQuery("SELECT query, calls FROM pg_stat_statements WHERE query ILIKE 'SELECT%'"))
       {
          long parents = 0;
          long tasks = 0;
@@ -217,7 +227,7 @@ class MyWorkPostgresTest extends PersonalServiceFixture
       Path output = Path.of("target/mywork-load.csv");
       Files.createDirectories(output.getParent());
       Files.write(output, report);
-      System.out.println("My Work local PostgreSQL workload: " + output.toAbsolutePath());
+      REPORT.info("My Work local PostgreSQL workload: " + output.toAbsolutePath());
       report.forEach(System.out::println);
    }
 

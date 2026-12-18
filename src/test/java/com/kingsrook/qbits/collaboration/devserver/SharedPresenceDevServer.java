@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -32,6 +37,8 @@ import com.kingsrook.qbits.redis.RedisRealtimeRuntimeService;
 import com.kingsrook.qbits.redis.RedisRuntimeService;
 import com.kingsrook.qqq.backend.core.model.metadata.code.QCodeReference;
 import com.kingsrook.qqq.backend.core.realtime.RealtimeBus;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 /*******************************************************************************
  ** Loopback-only browser acceptance node. Run separate JVMs against one disposable
@@ -39,6 +46,9 @@ import com.kingsrook.qqq.backend.core.realtime.RealtimeBus;
  *******************************************************************************/
 public class SharedPresenceDevServer
 {
+   private static final Logger REPORT = LogManager.getLogger("fixture.report");
+
+
    /***************************************************************************
     ** Arguments are HTTP port and disposable local Redis port. Never deploy this
     ** fixture: it uses the demo's mock authentication and plaintext loopback Redis.
@@ -78,7 +88,7 @@ public class SharedPresenceDevServer
          transport.start(instance);
          health.start();
          server.start();
-         System.out.println("SHARED_PRESENCE_READY " + port);
+         REPORT.info("SHARED_PRESENCE_READY " + port);
          Thread.currentThread().join();
       }
       finally

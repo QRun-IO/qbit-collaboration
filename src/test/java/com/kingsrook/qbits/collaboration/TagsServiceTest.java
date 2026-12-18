@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2021-2025 Kingsrook, LLC
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * QQQ - Low-code Application Framework for Engineers.
  * Copyright (C) 2021-2025.  Kingsrook, LLC
  * 651 N Broad St Ste 205 # 6917 | Middletown DE 19709 | United States
@@ -29,7 +34,6 @@ import com.kingsrook.qbits.collaboration.app.CollaborationHome;
 import com.kingsrook.qbits.collaboration.attachments.AttachmentCleanup;
 import com.kingsrook.qbits.collaboration.model.CollaborationTables;
 import com.kingsrook.qbits.collaboration.tags.TagEntry;
-
 import com.kingsrook.qbits.collaboration.tags.TagProcesses;
 import com.kingsrook.qbits.collaboration.tags.TagsService;
 import com.kingsrook.qqq.backend.core.actions.processes.RunProcessAction;
@@ -356,7 +360,11 @@ public class TagsServiceTest extends PersonalServiceFixture
       assertThat(tags.tagsFor("document", 2)).extracting(TagEntry::id).containsExactly(target.id());
       assertThat(tags.vocabulary("document", null, 20)).extracting(TagEntry::id).doesNotContain(source.id());
       assertThat(rows(CollaborationTables.TAG)).filteredOn(row -> row.getValueInteger("id").equals(source.id()))
-         .singleElement().satisfies(row -> { assertThat(row.getValueInteger("usageCount")).isZero(); assertThat(row.getValueInteger("mergedIntoTagId")).isEqualTo(target.id()); });
+         .singleElement().satisfies(row ->
+         {
+            assertThat(row.getValueInteger("usageCount")).isZero();
+            assertThat(row.getValueInteger("mergedIntoTagId")).isEqualTo(target.id());
+         });
       assertThatThrownBy(() -> tags.create("document", "Source", null)).hasMessageContaining("reserved");
       new DeleteAction().execute(new DeleteInput("document").withPrimaryKeys(List.of(1)));
       new AttachmentCleanup().onParentsDeleted("document", List.of(1));
@@ -468,8 +476,16 @@ public class TagsServiceTest extends PersonalServiceFixture
       TagEntry b = tags.create("document", "B", null);
       tags.apply("document", 1, List.of(a.id(), b.id()), List.of());
       RunProcessOutput review = review("collaborationAddTags_document", "1,2", Map.of(TagProcesses.TAGS, new ArrayList<>(List.of(a.id(), b.id()))));
-      assertThat(lines(review, false)).anySatisfy(line -> { assertThat(line.getCount()).isEqualTo(2); assertThat(line.getPluralFutureMessage()).contains("Add 2 tags"); });
-      assertThat(lines(review, false)).anySatisfy(line -> { assertThat(line.getCount()).isEqualTo(1); assertThat(line.getPluralFutureMessage()).contains("already"); });
+      assertThat(lines(review, false)).anySatisfy(line ->
+      {
+         assertThat(line.getCount()).isEqualTo(2);
+         assertThat(line.getPluralFutureMessage()).contains("Add 2 tags");
+      });
+      assertThat(lines(review, false)).anySatisfy(line ->
+      {
+         assertThat(line.getCount()).isEqualTo(1);
+         assertThat(line.getPluralFutureMessage()).contains("already");
+      });
       assertThat(tags.tagsFor("document", 2)).isEmpty();
       assertThat(lines(finish(review), true)).anySatisfy(line -> assertThat(line.getCount()).isEqualTo(2));
       assertThat(tags.tagsFor("document", 2)).hasSize(2);
@@ -495,7 +511,11 @@ public class TagsServiceTest extends PersonalServiceFixture
       finish(merge);
       assertThat(tags.tagsFor("document", 1)).extracting(TagEntry::id).containsExactly(target.id());
       RunProcessOutput delete = review("collaborationDeleteTags", target.id().toString(), Map.of());
-      assertThat(lines(delete, false)).anySatisfy(line -> { assertThat(line.getCount()).isEqualTo(1); assertThat(line.getPluralFutureMessage()).contains("lose tag assignments"); });
+      assertThat(lines(delete, false)).anySatisfy(line ->
+      {
+         assertThat(line.getCount()).isEqualTo(1);
+         assertThat(line.getPluralFutureMessage()).contains("lose tag assignments");
+      });
       assertThat(lines(finish(delete), true)).anySatisfy(line -> assertThat(line.getPluralPastMessage()).contains("processed"));
       assertThat(tags.tagsFor("document", 1)).isEmpty();
    }
@@ -566,6 +586,9 @@ public class TagsServiceTest extends PersonalServiceFixture
    {
       return ((List<ProcessSummaryLine>) output.getValues().get(result ? StreamedETLWithFrontendProcess.FIELD_PROCESS_SUMMARY : StreamedETLWithFrontendProcess.FIELD_VALIDATION_SUMMARY));
    }
+
+
+
    /*******************************************************************************
     ** JSON clients send ids as Integer, Long, BigDecimal or String; all select by id.
     *******************************************************************************/
