@@ -157,7 +157,11 @@ public class UploadJournalTest
       try(Connection crashing = DriverManager.getConnection(database.getJdbcUrl(), "sa", ""); Statement statement = crashing.createStatement())
       {
          crashing.setAutoCommit(false);
-         statement.execute("UPDATE collaboration_upload_journal SET fence = 99 WHERE id = " + prepared.id());
+         try(var ps = connection.prepareStatement("UPDATE collaboration_upload_journal SET fence = 99 WHERE id = ?"))
+         {
+            ps.setInt(1, prepared.id());
+            ps.executeUpdate();
+         }
          // closed with the row locked and never committed: the crash
       }
       ConnectionManager.resetConnectionProviders();
@@ -361,7 +365,11 @@ public class UploadJournalTest
 
       try(Connection connection = DriverManager.getConnection(database.getJdbcUrl(), "sa", ""); Statement statement = connection.createStatement())
       {
-         statement.execute("UPDATE collaboration_upload_journal SET file_name = 'evil.pdf' WHERE id = " + ids.iterator().next());
+         try(var ps = connection.prepareStatement("UPDATE collaboration_upload_journal SET file_name = 'evil.pdf' WHERE id = ?"))
+         {
+            ps.setInt(1, ids.iterator().next());
+            ps.executeUpdate();
+         }
       }
       assertThatThrownBy(() -> journal.find(ids.iterator().next())).isInstanceOfSatisfying(UploadJournalException.class,
          e -> assertThat(e.getReason()).isEqualTo(Reason.IMMUTABLE_CONFLICT));

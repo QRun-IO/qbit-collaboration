@@ -690,20 +690,31 @@ class PostgresUploadJournalTest
     *******************************************************************************/
    private static void serverSetting(String name, String value) throws Exception
    {
+      String alterSql = switch(name + "=" + value)
+      {
+         case "fsync=on" -> "ALTER SYSTEM SET fsync=on";
+         case "fsync=off" -> "ALTER SYSTEM SET fsync=off";
+         case "full_page_writes=on" -> "ALTER SYSTEM SET full_page_writes=on";
+         case "full_page_writes=off" -> "ALTER SYSTEM SET full_page_writes=off";
+         default -> throw new IllegalArgumentException("Unexpected setting: " + name + "=" + value);
+      };
       try(Connection connection = root(); Statement statement = connection.createStatement())
       {
-         statement.execute("ALTER SYSTEM SET " + name + "=" + value);
+         statement.execute(alterSql);
          statement.execute("SELECT pg_reload_conf()");
       }
       long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
       while(System.nanoTime() < deadline)
       {
-         try(Connection connection = root(); Statement statement = connection.createStatement();
-            ResultSet setting = statement.executeQuery("SELECT current_setting('" + name + "')"))
+         try(Connection connection = root(); var statement = connection.prepareStatement("SELECT current_setting(?)"))
          {
-            if(setting.next() && value.equals(setting.getString(1)))
+            statement.setString(1, name);
+            try(ResultSet setting = statement.executeQuery())
             {
-               return;
+               if(setting.next() && value.equals(setting.getString(1)))
+               {
+                  return;
+               }
             }
          }
          Thread.sleep(100);
@@ -807,7 +818,13 @@ class PostgresUploadJournalTest
     *******************************************************************************/
    private long count(String table) throws SQLException
    {
-      try(Connection connection = root(); Statement statement = connection.createStatement(); ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM " + table))
+      String query = switch(table)
+      {
+         case "collaboration_upload_journal" -> "SELECT COUNT(*) FROM collaboration_upload_journal";
+         case "collaboration_attachment" -> "SELECT COUNT(*) FROM collaboration_attachment";
+         default -> throw new IllegalArgumentException("Unexpected table: " + table);
+      };
+      try(Connection connection = root(); Statement statement = connection.createStatement(); ResultSet result = statement.executeQuery(query))
       {
          result.next();
          return (result.getLong(1));

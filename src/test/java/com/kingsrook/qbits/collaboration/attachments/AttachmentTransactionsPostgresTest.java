@@ -699,13 +699,17 @@ class AttachmentTransactionsPostgresTest extends PersonalServiceFixture
       admin();
       new AttachmentCleanupQueue(storage).resolveUpload(id, " Provider case 123 confirms PUT completion. ");
       assertThat(storage.objects).isEmpty();
-      try(Connection connection = connect(); var sql = connection.createStatement();
-         var row = sql.executeQuery("SELECT resolved_by, settlement_evidence, resolved_at FROM collaboration_attachment_cleanup WHERE id = " + id))
+      try(Connection connection = connect();
+         var sql = connection.prepareStatement("SELECT resolved_by, settlement_evidence, resolved_at FROM collaboration_attachment_cleanup WHERE id = ?"))
       {
-         assertThat(row.next()).isTrue();
-         assertThat(row.getString(1)).isEqualTo("admin");
-         assertThat(row.getString(2)).isEqualTo("Provider case 123 confirms PUT completion.");
-         assertThat(row.getTimestamp(3)).isNotNull();
+         sql.setInt(1, id);
+         try(var row = sql.executeQuery())
+         {
+            assertThat(row.next()).isTrue();
+            assertThat(row.getString(1)).isEqualTo("admin");
+            assertThat(row.getString(2)).isEqualTo("Provider case 123 confirms PUT completion.");
+            assertThat(row.getTimestamp(3)).isNotNull();
+         }
       }
       int attempts = storage.deleteAttempts.get();
       new AttachmentCleanupQueue(storage).resolveUpload(id, "A repeat must not overwrite the original receipt.");
@@ -714,10 +718,14 @@ class AttachmentTransactionsPostgresTest extends PersonalServiceFixture
       try(Connection connection = connect(); var sql = connection.createStatement())
       {
          sql.execute(CollaborationSchema.postgresScript(config));
-         try(var row = sql.executeQuery("SELECT settlement_evidence FROM collaboration_attachment_cleanup WHERE id = " + id))
+         try(var ps = connection.prepareStatement("SELECT settlement_evidence FROM collaboration_attachment_cleanup WHERE id = ?"))
          {
-            assertThat(row.next()).isTrue();
-            assertThat(row.getString(1)).isEqualTo("Provider case 123 confirms PUT completion.");
+            ps.setInt(1, id);
+            try(var row = ps.executeQuery())
+            {
+               assertThat(row.next()).isTrue();
+               assertThat(row.getString(1)).isEqualTo("Provider case 123 confirms PUT completion.");
+            }
          }
       }
    }
@@ -751,10 +759,12 @@ class AttachmentTransactionsPostgresTest extends PersonalServiceFixture
    {
       int id = settlementIntent();
       admin();
-      try(Connection connection = connect(); var sql = connection.createStatement())
+      try(Connection connection = connect();
+         var sql = connection.prepareStatement("SELECT id FROM collaboration_attachment_cleanup WHERE id = ? FOR UPDATE"))
       {
          connection.setAutoCommit(false);
-         sql.executeQuery("SELECT id FROM collaboration_attachment_cleanup WHERE id = " + id + " FOR UPDATE").close();
+         sql.setInt(1, id);
+         sql.executeQuery().close();
          assertThatThrownBy(() -> new AttachmentCleanupQueue(storage).resolveUpload(id, "confirmed"))
             .hasMessageContaining("active or no longer exists");
          connection.rollback();
@@ -784,9 +794,11 @@ class AttachmentTransactionsPostgresTest extends PersonalServiceFixture
       }
       assertThatThrownBy(() -> new AttachmentCleanupQueue(storage).resolveUpload(id, "confirmed"))
          .hasMessageContaining("still references");
-      try(Connection connection = connect(); var sql = connection.createStatement())
+      try(Connection connection = connect();
+         var sql = connection.prepareStatement("UPDATE collaboration_attachment_cleanup SET attachment_id = ?"))
       {
-         sql.executeUpdate("UPDATE collaboration_attachment_cleanup SET attachment_id = " + attachment.id());
+         sql.setInt(1, attachment.id());
+         sql.executeUpdate();
       }
       assertThatThrownBy(() -> new AttachmentCleanupQueue(storage).resolveUpload(id, "confirmed"))
          .hasMessageContaining("normal cleanup retry");
@@ -813,10 +825,15 @@ class AttachmentTransactionsPostgresTest extends PersonalServiceFixture
       }
       assertThatThrownBy(() -> new AttachmentCleanupQueue(storage).resolveUpload(id, "confirmed")).isInstanceOf(Exception.class);
       assertThat(storage.objects).isEmpty();
-      try(Connection connection = connect(); var sql = connection.createStatement(); var row = sql.executeQuery("SELECT resolved_at FROM collaboration_attachment_cleanup WHERE id = " + id))
+      try(Connection connection = connect();
+         var sql = connection.prepareStatement("SELECT resolved_at FROM collaboration_attachment_cleanup WHERE id = ?"))
       {
-         assertThat(row.next()).isTrue();
-         assertThat(row.getTimestamp(1)).isNull();
+         sql.setInt(1, id);
+         try(var row = sql.executeQuery())
+         {
+            assertThat(row.next()).isTrue();
+            assertThat(row.getTimestamp(1)).isNull();
+         }
       }
       try(Connection connection = connect(); var sql = connection.createStatement())
       {

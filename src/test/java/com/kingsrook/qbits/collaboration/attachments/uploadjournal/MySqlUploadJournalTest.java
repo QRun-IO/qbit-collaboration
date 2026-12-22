@@ -679,7 +679,13 @@ class MySqlUploadJournalTest
     *******************************************************************************/
    private long count(String table) throws SQLException
    {
-      try(Connection connection = connection(); Statement statement = connection.createStatement(); ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM " + table))
+      String query = switch(table)
+      {
+         case "collaboration_upload_journal" -> "SELECT COUNT(*) FROM collaboration_upload_journal";
+         case "collaboration_attachment" -> "SELECT COUNT(*) FROM collaboration_attachment";
+         default -> throw new IllegalArgumentException("Unexpected table: " + table);
+      };
+      try(Connection connection = connection(); Statement statement = connection.createStatement(); ResultSet result = statement.executeQuery(query))
       {
          result.next();
          return (result.getLong(1));

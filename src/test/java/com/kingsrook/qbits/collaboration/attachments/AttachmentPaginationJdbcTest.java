@@ -88,12 +88,20 @@ class AttachmentPaginationJdbcTest extends PersonalServiceFixture
             columns.add(field.getBackendName() + " " + type + (field.getName().equals("id") ? " PRIMARY KEY" : "")
                + (Boolean.TRUE.equals(field.getIsRequired()) ? " NOT NULL" : ""));
          }
-         statement.execute("CREATE TABLE collaboration_attachment (" + String.join(",", columns) + ")");
-         for(int id = 1; id <= 8; id++)
+         statement.execute(String.join("", List.of("CREATE TABLE collaboration_attachment (", String.join(",", columns), ")")));
+         try(var insert = connection.prepareStatement("INSERT INTO collaboration_attachment (id,table_name,record_id,file_name,content_type,size_bytes,sha256,bucket_name,storage_key,created_by_user_id,parent_deleted,retained,create_date) VALUES ("
+            + "?,'document',?,?,'text/plain',1,?,'test',?,'alice',?,TRUE,TIMESTAMP '2026-10-31 00:00:00')"))
          {
-            statement.execute("INSERT INTO collaboration_attachment (id,table_name,record_id,file_name,content_type,size_bytes,sha256,bucket_name,storage_key,created_by_user_id,parent_deleted,retained,create_date) VALUES ("
-               + id + ",'document','" + (id == 8 ? "2" : "1") + "','file-" + id + "','text/plain',1,'" + "a".repeat(64)
-               + "','test','key-" + id + "','alice'," + (id == 7) + ",TRUE,TIMESTAMP '2026-10-31 00:00:00')");
+            for(int id = 1; id <= 8; id++)
+            {
+               insert.setInt(1, id);
+               insert.setString(2, id == 8 ? "2" : "1");
+               insert.setString(3, "file-" + id);
+               insert.setString(4, "a".repeat(64));
+               insert.setString(5, "key-" + id);
+               insert.setBoolean(6, id == 7);
+               insert.executeUpdate();
+            }
          }
       }
       service = new AttachmentsService(config, new AttachmentStorage(), new AttachmentLifecyclePolicy(), new MemoryUploadJournal());

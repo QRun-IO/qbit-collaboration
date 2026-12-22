@@ -178,9 +178,18 @@ class MyWorkPostgresTest extends PersonalServiceFixture
          try(Connection connection = connect(); var sql = connection.createStatement())
          {
             sql.execute("TRUNCATE collaboration_task, document");
-            sql.execute("INSERT INTO document SELECT n, 'Document ' || n, CASE WHEN n%10=0 THEN 'b' ELSE 'a' END FROM generate_series(1," + parents + ") n");
-            sql.execute("INSERT INTO collaboration_task (id, table_name, record_id, title, assignee_user_id, created_by_user_id, status, parent_deleted) "
-               + "SELECT n, 'document', (((n-1)%" + parents + ")+1)::text, 'Task ' || n, 'alice', 'alice', 'OPEN', false FROM generate_series(1," + tasks + ") n");
+            try(var docs = connection.prepareStatement("INSERT INTO document SELECT n, 'Document ' || n, CASE WHEN n%10=0 THEN 'b' ELSE 'a' END FROM generate_series(1, ?) n"))
+            {
+               docs.setInt(1, parents);
+               docs.executeUpdate();
+            }
+            try(var insertTasks = connection.prepareStatement("INSERT INTO collaboration_task (id, table_name, record_id, title, assignee_user_id, created_by_user_id, status, parent_deleted) "
+               + "SELECT n, 'document', (((n-1)%?)+1)::text, 'Task ' || n, 'alice', 'alice', 'OPEN', false FROM generate_series(1, ?) n"))
+            {
+               insertTasks.setInt(1, parents);
+               insertTasks.setInt(2, tasks);
+               insertTasks.executeUpdate();
+            }
          }
          // Warm the JVM and pool without counting these calls in the samples.
          for(int warmup = 0; warmup < 2; warmup++)

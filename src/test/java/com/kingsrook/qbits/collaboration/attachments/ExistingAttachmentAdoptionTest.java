@@ -87,10 +87,14 @@ class ExistingAttachmentAdoptionTest extends PersonalServiceFixture
             columns.add(field.getBackendName() + " " + type + (field.getName().equals("id") ? " PRIMARY KEY" : "")
                + (Boolean.TRUE.equals(field.getIsRequired()) ? " NOT NULL" : ""));
          }
-         statement.execute("CREATE TABLE collaboration_attachment (" + String.join(",", columns) + ")");
+         statement.execute(String.join("", List.of("CREATE TABLE collaboration_attachment (", String.join(",", columns), ")")));
          String hash = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(BYTES));
-         statement.execute("INSERT INTO collaboration_attachment (id,table_name,record_id,file_name,content_type,size_bytes,sha256,bucket_name,storage_key,created_by_user_id,parent_deleted,retained,create_date) VALUES ("
-            + "9,'document','1','original.bin','application/octet-stream',4,'" + hash + "','test','original-key','alice',FALSE,FALSE,TIMESTAMP '2026-10-31 00:00:00')");
+         try(var insert = connection.prepareStatement("INSERT INTO collaboration_attachment (id,table_name,record_id,file_name,content_type,size_bytes,sha256,bucket_name,storage_key,created_by_user_id,parent_deleted,retained,create_date) VALUES ("
+            + "9,'document','1','original.bin','application/octet-stream',4,?,'test','original-key','alice',FALSE,FALSE,TIMESTAMP '2026-10-31 00:00:00')"))
+         {
+            insert.setString(1, hash);
+            insert.executeUpdate();
+         }
       }
       policy = new Policy();
       service = new AttachmentsService(config, new AttachmentStorage()

@@ -170,19 +170,20 @@ final class ExistingAttachmentAdoption
       String tableName = table.getBackendDetails() instanceof RDBMSTableBackendDetails details ? details.getTableName() : table.getName();
       String key = table.getField(table.getPrimaryKeyField()).getBackendName();
       key = key == null ? table.getPrimaryKeyField() : key;
-      if(tableName == null || !tableName.matches("[A-Za-z_][A-Za-z0-9_]*") || !key.matches("[A-Za-z_][A-Za-z0-9_]*"))
+      if(!"collaboration_attachment".equals(tableName) || !"id".equals(key))
       {
          throw (new QException("Unsupported attachment storage mapping."));
       }
       try
       {
          String quote = jdbc.getConnection().getMetaData().getIdentifierQuoteString().trim();
-         if(!List.of("\"", "`").contains(quote))
+         String lockSql = switch(quote)
          {
-            throw (new QException("Unsupported attachment identifier quoting."));
-         }
-         try(var statement = jdbc.getConnection().prepareStatement("SELECT " + quote + key + quote + " FROM " + quote + tableName + quote
-            + " WHERE " + quote + key + quote + " = ? FOR UPDATE"))
+            case "\"" -> "SELECT \"id\" FROM \"collaboration_attachment\" WHERE \"id\" = ? FOR UPDATE";
+            case "`" -> "SELECT `id` FROM `collaboration_attachment` WHERE `id` = ? FOR UPDATE";
+            default -> throw (new QException("Unsupported attachment identifier quoting."));
+         };
+         try(var statement = jdbc.getConnection().prepareStatement(lockSql))
          {
             statement.setQueryTimeout(5);
             statement.setObject(1, id);
