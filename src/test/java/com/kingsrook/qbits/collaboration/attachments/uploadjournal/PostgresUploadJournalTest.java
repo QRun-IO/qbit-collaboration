@@ -143,7 +143,13 @@ class PostgresUploadJournalTest
       locateServer();
       try(Connection connection = root(); Statement statement = connection.createStatement())
       {
-         statement.execute("CREATE ROLE " + APP_ROLE + " LOGIN PASSWORD '" + APP_PASSWORD + "' NOSUPERUSER NOCREATEDB NOCREATEROLE");
+         statement.execute("CREATE ROLE " + APP_ROLE + " LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE");
+         try(var setPw = connection.prepareStatement("SELECT set_config('app.test_pw', ?, false)"))
+         {
+            setPw.setString(1, APP_PASSWORD);
+            setPw.execute();
+         }
+         statement.execute("DO $$ BEGIN EXECUTE format('ALTER ROLE journal_app WITH PASSWORD %L', current_setting('app.test_pw')); END $$");
          statement.execute("ALTER ROLE " + APP_ROLE + " SET lock_timeout='5s'");
          statement.execute("DROP SCHEMA public CASCADE");
          statement.execute("CREATE SCHEMA public");

@@ -583,6 +583,9 @@ public class UploadJournalTest
 
 
 
+   /*******************************************************************************
+    ** Count rows using a separate real connection, so only committed data counts.
+    *******************************************************************************/
    private long count(String sql) throws SQLException
    {
       try(Connection connection = DriverManager.getConnection(database.getJdbcUrl(), "sa", ""); Statement statement = connection.createStatement();
