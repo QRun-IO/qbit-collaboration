@@ -157,7 +157,7 @@ public class UploadJournalTest
       try(Connection crashing = DriverManager.getConnection(database.getJdbcUrl(), "sa", ""); Statement statement = crashing.createStatement())
       {
          crashing.setAutoCommit(false);
-         try(var ps = connection.prepareStatement("UPDATE collaboration_upload_journal SET fence = 99 WHERE id = ?"))
+         try(var ps = crashing.prepareStatement("UPDATE collaboration_upload_journal SET fence = 99 WHERE id = ?"))
          {
             ps.setInt(1, prepared.id());
             ps.executeUpdate();
@@ -210,7 +210,7 @@ public class UploadJournalTest
       assertThat(registered.state()).isEqualTo(UploadJournalState.REGISTERED);
       assertThat(registered.attachmentId()).isNotNull();
       assertThat(count("SELECT COUNT(*) FROM collaboration_attachment")).isEqualTo(1);
-      assertThat(count("SELECT COUNT(*) FROM collaboration_attachment WHERE id = " + registered.attachmentId())).isEqualTo(1);
+      assertThat(countAttachmentById(registered.attachmentId())).isEqualTo(1);
    }
 
 
@@ -567,6 +567,22 @@ public class UploadJournalTest
    /*******************************************************************************
     ** Count rows using a separate real connection, so only committed data counts.
     *******************************************************************************/
+   private long countAttachmentById(int id) throws SQLException
+   {
+      try(Connection connection = DriverManager.getConnection(database.getJdbcUrl(), "sa", "");
+         var statement = connection.prepareStatement("SELECT COUNT(*) FROM collaboration_attachment WHERE id = ?"))
+      {
+         statement.setInt(1, id);
+         try(ResultSet result = statement.executeQuery())
+         {
+            result.next();
+            return (result.getLong(1));
+         }
+      }
+   }
+
+
+
    private long count(String sql) throws SQLException
    {
       try(Connection connection = DriverManager.getConnection(database.getJdbcUrl(), "sa", ""); Statement statement = connection.createStatement();
