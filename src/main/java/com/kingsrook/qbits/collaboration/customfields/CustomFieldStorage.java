@@ -90,37 +90,11 @@ public final class CustomFieldStorage
       {
          return (new Availability(false, "Backend does not support JsonPathStorage; EAV fields support read-only values and filters."));
       }
-      sqlTable(table);
-      String raw = table.getBackendDetails() instanceof com.kingsrook.qqq.backend.module.rdbms.model.metadata.RDBMSTableBackendDetails details ? details.getTableName() : null;
-      if(raw == null)
+      try(Connection connection = connection(table); var statement = connection.createStatement())
       {
-         raw = table.getName();
-      }
-      String[] parts = raw.split("\\.");
-      String schema = parts.length > 1 ? parts[0] : null;
-      String tableName = parts[parts.length - 1];
-      String query = schema != null
-         ? "SELECT 1 FROM information_schema.columns WHERE table_schema = ? AND table_name = ? AND column_name = 'qqq_custom_fields' LIMIT 1"
-         : "SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ? AND column_name = 'qqq_custom_fields' LIMIT 1";
-      try(Connection connection = connection(table); var statement = connection.prepareStatement(query))
-      {
-         if(schema != null)
-         {
-            statement.setString(1, schema);
-            statement.setString(2, tableName);
-         }
-         else
-         {
-            statement.setString(1, tableName);
-         }
-         try(var rows = statement.executeQuery())
-         {
-            if(rows.next())
-            {
-               return (new Availability(true, null));
-            }
-         }
-         return (new Availability(false, "JSON column unavailable; EAV fields support read-only values and filters."));
+         String probeSql = String.join("", java.util.List.of("SELECT qqq_custom_fields FROM ", sqlTable(table), " LIMIT 0"));
+         statement.executeQuery(probeSql).close();
+         return (new Availability(true, null));
       }
       catch(SQLException | IllegalArgumentException e)
       {
