@@ -1,51 +1,27 @@
-# AGENTS.md
+# qbit-collaboration
 
-This file provides guidance to Codex when working with code in this repository.
+Level: Installed by others
 
-## Project Overview
+## Before editing
 
-**QBit Collaboration**: record collaboration for QQQ. Phase a implements feature settings, people tables and the app home. Design: [QRun-IO/qqq#1136](https://github.com/QRun-IO/qqq/pull/1136) (`docs/COLLABORATION.md`). Phases b to i are planned.
+Read [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_STYLE.md](CODE_STYLE.md) for setup and conventions on this branch.
+Apply the existing project instructions in [AGENT-NOTES.md](AGENT-NOTES.md) and [CLAUDE-NOTES.md](CLAUDE-NOTES.md).
+Edit the notes when project rules change. Keep `CLAUDE.md` as the single `@AGENTS.md` import.
+For vulnerability reports, follow [SECURITY.md](SECURITY.md).
 
-## Build Commands
+## Where to work
 
-```bash
-./mvnw compile          # Compile (always use the wrapper: Maven 3.10 cannot read the parent POM)
-./mvnw test             # Unit tests
-./mvnw verify           # Unit tests + JaCoCo gate (70% instructions, 90% classes)
-```
+Start in `src/`. Check dependencies and build plugins in `pom.xml`.
+Use `checkstyle/` for style rules.
+Review `docs/` when changing public behavior or configuration.
+Check downstream compatibility before changing a public interface or a managed dependency.
 
-## Architecture
+## Checks
 
-**Entry point:** `CollaborationQBitProducer implements QBitMetaDataProducer<CollaborationQBitConfig>` in `com.kingsrook.qbits.collaboration`. The producer registers table metadata, possible values and the optional app home.
+Run `./mvnw verify` from the Maven project root.
+Update `CHANGELOG.md` for user-visible changes.
+Run `git diff --check` and report failed or skipped checks, including any missing prerequisites.
 
-## Invariants
+## Differences
 
-- The home reads real data with the current session.
-- People are a service-managed directory; direct user writes are denied.
-- Feature settings are audited at FIELD level; writes require `collaboration.admin`.
-- Runtime override application and record feature services await the core contracts.
-
-## Naming (owner rule)
-
-- Tables are lowercase snake_case prefixed with the full qbit name: `collaboration_<name>`. The QQQ table name and the backend (SQL) name are identical; possible-value sources take the table name.
-- Permissions use the full qbit name: `collaboration.<action>` (for example `collaboration.view`, `collaboration.admin`).
-- Qbit data lives in standard, visible QQQ tables, secured by permissions and record security locks, never hidden.
-- Processes run as table or record actions, never in the nav.
-
-## Code Style
-
-- 3-space indentation, opening braces on the next line, `return (x);`.
-- Javadoc flower-box comments (`/*****` with `**` lines) on every class and method.
-- Fluent setters (`withX()`).
-- Wrapper types (`Integer`, `Boolean`) in config and entities.
-
-## Dependencies
-
-- Java 21.
-- Parent `com.kingsrook:qbit-build-parent:3.0.0-RC.1` supplies QQQ `4.3.0-RC.1`. Run the wrapper with the candidate artifacts available. Keep strict UI API route checks enabled.
-- Tests: JUnit 5, AssertJ.
-
-## Release
-
-The candidate pins the shared Gitea Maven workflow with `publish: false`.
-A local build does not create a tag or publish a release.
+Check `.gitea/workflows/` and `.github/workflows/` separately before changing automation.
